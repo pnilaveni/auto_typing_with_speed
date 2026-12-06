@@ -66,7 +66,7 @@ built by this repository's GitHub Actions workflow from the tagged source.
 Antivirus and signing guide:
 https://github.com/pnilaveni/auto_typing_with_speed/blob/main/docs/ANTIVIRUS-AND-SIGNING.md
 """
-    args.out.write_text(notes, encoding="utf-8")
+    args.out.write_text(notes, encoding="utf-8", newline="\n")
     print(notes)
     return 0
 
