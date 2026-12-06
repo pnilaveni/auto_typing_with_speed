@@ -565,6 +565,31 @@ def test_typing_speed_follows_the_delay(backend, desktop, record_property) -> No
     for _ in range(20):
         desktop.tracker.foreground()
     record_property("focus_check_ms", round((time.perf_counter() - t0) / 20 * 1000, 2))
+    # Where the time goes (diagnostics only): sending one keystroke, and a 25 ms sleep on a
+    # worker thread while the GUI thread keeps processing events, as during a session.
+    import threading
+
+    from autotype_express.text import ActionKind, KeyAction
+
+    timings: dict[str, float] = {}
+
+    def measure() -> None:
+        t = time.perf_counter()
+        for _ in range(10):
+            time.sleep(0.025)
+        timings["sleep_25ms_actual_ms"] = (time.perf_counter() - t) / 10 * 1000
+        t = time.perf_counter()
+        for _ in range(10):
+            backend.send(KeyAction(ActionKind.CHAR, "x"))
+        timings["send_ms"] = (time.perf_counter() - t) / 10 * 1000
+
+    worker = threading.Thread(target=measure)
+    worker.start()
+    while worker.is_alive():
+        desktop.root.update()
+        time.sleep(0.005)
+    for key, value in timings.items():
+        record_property(key, round(value, 2))
     assert elapsed >= expected * 0.95, f"typed too fast: {elapsed:.2f}s for {expected:.2f}s"
     assert elapsed <= expected * 2 + 1.5, f"typed too slowly: {elapsed:.2f}s for {expected:.2f}s"
 
