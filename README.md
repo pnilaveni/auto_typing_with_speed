@@ -85,7 +85,7 @@ by antivirus heuristics, because it unpacks itself into a temporary folder every
 
 **Requirements:** 64-bit Windows 10 or Windows 11. About 60 MB of disk space.
 
-### macOS and Linux
+### macOS and Linux (planned for version 2.1.0)
 
 * **macOS 13 or newer:** download `AutoTypeExpress-<version>-macos-arm64.dmg` (Apple silicon)
   or `-macos-x86_64.dmg` (Intel), drag the app to Applications, and allow it under
@@ -95,6 +95,7 @@ by antivirus heuristics, because it unpacks itself into a temporary folder every
   portable `.tar.gz`. **Wayland sessions are not supported:** Wayland does not let apps send
   keystrokes to other windows. Choose an X11 session such as "Ubuntu on Xorg" at login.
 
+These packages are published once they have been tested on real Macs and Linux desktops.
 Details, permissions and limitations: [docs/PLATFORMS.md](docs/PLATFORMS.md).
 
 ### Verify your download
