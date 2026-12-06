@@ -20,7 +20,21 @@ blocked on the lock screen, UAC prompts and other secure desktops; this is inten
 
 - Increase the **typing delay**. Some applications (web pages with heavy scripts, remote desktop
   and VM consoles, terminals, games) cannot keep up with very fast input. 30–100 ms is a safe
-  range for most of them.
+  range for most of them. Below 50 ms the app shows a reminder under the delay setting.
+- **Windows 11 Notepad** is one of the slowest receivers. It processes typed input asynchronously
+  and loses or reorders characters when they arrive quickly, even real key presses. Measured on
+  Windows 11 with Notepad's 2026 release, using a mixed sample of accents, several scripts, emoji
+  and line breaks:
+
+  | Delay | Windows 11 Notepad | Excel (for comparison) |
+  | --- | --- | --- |
+  | 2 ms | not tested | one emoji split into an unreadable character |
+  | 10–30 ms | text garbled (characters repeated, dropped or reordered) | correct at 10 ms |
+  | 50–70 ms | plain text correct; occasionally an emoji or the character after a line break is lost | correct |
+  | 100 ms | correct | correct |
+
+  Waiting for Notepad between keystrokes does not help, because the losses happen inside Notepad
+  after it has accepted the input. Use **100 ms** (or the *Careful* preset) for Notepad.
 - Remote desktop, Citrix and virtual machine consoles may convert characters through the remote
   keyboard layout. Very unusual characters may not arrive correctly there.
 - **Known limitation, emoji in Qt-based apps:** applications built with Qt can place an emoji in
@@ -49,8 +63,9 @@ See [Antivirus warnings and code signing](ANTIVIRUS-AND-SIGNING.md).
 
 ## "AutoType Express is already running"
 
-Only one copy can run at a time. Look for its window or taskbar button. If it crashed, start it
-again; a stale lock is cleared automatically.
+Only one copy can run at a time. Starting it again brings the open window to the front; this
+message appears only if that window cannot be found (for example when it is still starting). If it
+crashed, start it again; a stale lock is cleared automatically.
 
 ## The window is off-screen or the settings look wrong
 

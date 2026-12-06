@@ -205,8 +205,29 @@ def test_delay_slider_and_hint(window: MainWindow) -> None:
     assert f"{wpm_for_delay(100)} words/min" in window.speed_hint.text()
     window.delay_spin.setValue(2000)  # beyond slider range: spin box keeps the value
     assert window.settings.char_delay_ms == 2000
+    assert window.delay_slider.value() == window.delay_slider.maximum()  # slider pinned at max
+    assert window.delay_spin.value() == 2000  # pinning the slider must not change the value
     window.delay_slider.setValue(40)
     assert window.delay_spin.value() == 40
+
+
+def test_fast_delay_warning(window: MainWindow) -> None:
+    window.delay_spin.setValue(mw.FAST_DELAY_WARNING_MS)
+    assert mw.FAST_DELAY_WARNING not in window.speed_hint.text()
+    window.delay_spin.setValue(mw.FAST_DELAY_WARNING_MS - 1)
+    assert mw.FAST_DELAY_WARNING in window.speed_hint.text()
+
+
+def test_editing_text_after_a_run_clears_old_progress(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
+    window.editor.setPlainText("abc")
+    window.start_typing()
+    wait_idle(qtbot, window)
+    assert window.progress.value() == window.progress.maximum()
+    assert window.progress_label.text()
+    window.editor.setPlainText("something else")
+    assert window.status_pill.text() == "Ready"
+    assert window.progress.value() == 0
+    assert window.progress_label.text() == ""
 
 
 def test_wpm_for_delay() -> None:
@@ -250,6 +271,34 @@ def test_theme_cycles(window: MainWindow) -> None:
         window.cycle_theme()
         seen.append(window.settings.theme)
     assert sorted(seen) == sorted(settings.THEMES)
+
+
+def test_theme_requests_native_color_scheme() -> None:
+    """The title bar follows the app theme: apply() asks the platform for the same scheme."""
+    from PySide6.QtCore import Qt
+
+    from autotype_express.ui import theme
+
+    calls: list[object] = []
+
+    class Hints:
+        def setColorScheme(self, scheme: object) -> None:
+            calls.append(scheme)
+
+        def unsetColorScheme(self) -> None:
+            calls.append(None)
+
+    class App:
+        def styleHints(self) -> Hints:
+            return Hints()
+
+        def setStyle(self, *_: object) -> None: ...
+        def setPalette(self, *_: object) -> None: ...
+        def setStyleSheet(self, *_: object) -> None: ...
+
+    for name in ("dark", "light", "system"):
+        theme.apply(App(), name)  # type: ignore[arg-type]
+    assert calls == [Qt.ColorScheme.Dark, Qt.ColorScheme.Light, None]
 
 
 @pytest.mark.parametrize(

@@ -246,7 +246,19 @@ def stylesheet(p: Palette) -> str:
     """
 
 
+def native_scheme(theme: str) -> Qt.ColorScheme | None:
+    """The scheme to request from the platform for ``theme`` (None = follow the system)."""
+    return {"dark": Qt.ColorScheme.Dark, "light": Qt.ColorScheme.Light}.get(theme)
+
+
 def apply(app: QApplication, theme: str) -> Palette:
+    # Tell Qt which scheme is in use so native parts (the Windows title bar) match the app.
+    # "system" clears the override so the operating-system setting is read again.
+    scheme = native_scheme(theme)
+    if scheme is None:
+        app.styleHints().unsetColorScheme()
+    else:
+        app.styleHints().setColorScheme(scheme)
     palette = resolve(theme)
     app.setStyle("Fusion")
     app.setPalette(_qpalette(palette))

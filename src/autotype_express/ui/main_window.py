@@ -63,6 +63,13 @@ log = logging.getLogger(__name__)
 MAX_FILE_BYTES = 4 * 1024 * 1024
 CUSTOM_PRESET = "Custom"
 READY_HINT = "Press Start, then click into the window where the text should go."
+# Some editors (notably Windows 11 Notepad) cannot keep up with very fast synthetic typing and
+# drop or reorder characters. Measured: garbled at <= 30 ms, occasional losses at 50-70 ms.
+FAST_DELAY_WARNING_MS = 50
+# Short lines on purpose: the settings column has a fixed width and the label does not wrap.
+FAST_DELAY_WARNING = (
+    "Very fast: some apps, such as\nWindows 11 Notepad, may drop\ncharacters at this speed."
+)
 
 
 def _card() -> tuple[QFrame, QVBoxLayout]:
@@ -497,9 +504,11 @@ class MainWindow(QMainWindow):
         self._schedule_save()
 
     def _on_delay_changed(self, value: int) -> None:
-        if self.delay_slider.value() != value and value <= self.delay_slider.maximum():
+        # The slider covers the useful range only; longer delays pin it to its maximum.
+        position = min(value, self.delay_slider.maximum())
+        if self.delay_slider.value() != position:
             self.delay_slider.blockSignals(True)
-            self.delay_slider.setValue(value)
+            self.delay_slider.setValue(position)
             self.delay_slider.blockSignals(False)
         self._update_speed_hint()
         self._on_setting_changed()
@@ -507,7 +516,10 @@ class MainWindow(QMainWindow):
     def _update_speed_hint(self) -> None:
         delay = self.delay_spin.value()
         cps = 1000 / delay
-        self.speed_hint.setText(f"≈ {wpm_for_delay(delay):,} words/min · {cps:,.1f} characters/s")
+        text = f"≈ {wpm_for_delay(delay):,} words/min · {cps:,.1f} characters/s"
+        if delay < FAST_DELAY_WARNING_MS:
+            text += "\n" + FAST_DELAY_WARNING
+        self.speed_hint.setText(text)
 
     def _on_hotkeys_changed(self, *_: object) -> None:
         if self._loading:
@@ -624,6 +636,9 @@ class MainWindow(QMainWindow):
         if self.settings.remember_text:
             self._schedule_save()
         if self.session is None and self._last_outcome is not None:
+            # The previous run's progress no longer describes the text in the editor.
+            self.progress.setValue(0)
+            self.progress_label.setText("")
             self._set_status("Ready", READY_HINT, "")
             self._last_outcome = None
 
