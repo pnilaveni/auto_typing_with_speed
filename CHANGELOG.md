@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- macOS support (13 Ventura or newer, Apple silicon and Intel): typing with Quartz keyboard
+  events, a guided Accessibility permission check, Secure Input detection, global hotkeys with
+  Carbon `RegisterEventHotKey`, and focus tracking. Packaged as a DMG containing
+  `AutoType Express.app`; Developer ID signing and notarization in the release workflow when
+  configured.
+- Linux X11 support: typing through XTEST (any Unicode character, independent of the keyboard
+  layout), `XGrabKey` global hotkeys and `_NET_ACTIVE_WINDOW` focus tracking. Packaged as an
+  AppImage and a portable `tar.gz` with a desktop entry and a per-user `install.sh`.
+- Wayland sessions are detected and refused with an explanation instead of typing nowhere; see
+  `docs/PLATFORMS.md` for the reasons and the xdg-desktop-portal route.
+- `--gui-smoke-test SECONDS [--screenshot FILE]` command-line option that opens the real window,
+  checks it and exits (used by CI on every platform).
+- CI runs unit tests on Windows, macOS and Linux, real-keystroke integration tests (Linux under
+  Xvfb), native builds for all platforms and package smoke tests.
+
+### Changed
+
+- Platform code moved behind a small backend interface (`autotype_express.platform`); the UI and
+  typing engine are shared by all platforms.
+- Lock files in `requirements/` are universal (one file for every platform).
+- Settings on macOS are stored in `~/Library/Application Support/AutoType Express`.
+
 ## [2.0.0] - 2026-12-06
 
 A complete rebuild of the application as **AutoType Express**.

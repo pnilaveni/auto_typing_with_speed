@@ -49,10 +49,19 @@ from autotype_express._meta import (
 )
 from autotype_express.engine import Outcome, PauseReason, State, TypingSession
 from autotype_express.platform import (
+    IS_MACOS,
+    UNKNOWN,
+    UNKNOWN_MESSAGE,
+    WAYLAND,
+    WAYLAND_MESSAGE,
     FocusTracker,
+    InputUnavailableError,
     KeyboardBackend,
+    create_hotkeys,
     default_backend,
     default_focus_tracker,
+    permission_problem,
+    session_type,
 )
 from autotype_express.text import count_words
 from autotype_express.ui import icons, theme
@@ -70,6 +79,14 @@ FAST_DELAY_WARNING_MS = 50
 FAST_DELAY_WARNING = (
     "Very fast: some apps, such as\nWindows 11 Notepad, may drop\ncharacters at this speed."
 )
+
+
+def display_hotkey(text: str) -> str:
+    """Show hotkeys with the platform's key names (Control/Option on macOS)."""
+    if not IS_MACOS:
+        return text
+    names = {"ctrl": "Control", "alt": "Option", "win": "Command"}
+    return "+".join(names.get(part.strip().lower(), part.strip()) for part in text.split("+"))
 
 
 def _card() -> tuple[QFrame, QVBoxLayout]:
@@ -713,6 +730,10 @@ class MainWindow(QMainWindow):
             self._set_status("Check settings", str(exc), "danger")
             QMessageBox.warning(self, "Cannot start", "\n".join(exc.errors))
             return
+        except InputUnavailableError as exc:
+            self._set_status("Action needed", str(exc).splitlines()[0], "warning")
+            QMessageBox.warning(self, "Cannot type on this desktop", str(exc))
+            return
         except Exception as exc:
             log.exception("Could not start typing")
             self._set_status("Error", str(exc), "danger")
@@ -848,24 +869,21 @@ class MainWindow(QMainWindow):
     # ================================================================== hotkeys
     def register_hotkeys(self) -> None:
         self.unregister_hotkeys()
+        self._hotkeys_available = False
         try:
-            from autotype_express.platform import IS_WINDOWS
-
-            if not IS_WINDOWS:
-                return
-            from autotype_express.platform.win32 import GlobalHotkeys
-
-            hotkeys = GlobalHotkeys(
+            hotkeys = create_hotkeys(
                 {
                     self.settings.stop_hotkey: self.hotkey_bridge.stop_pressed.emit,
                     self.settings.pause_hotkey: self.hotkey_bridge.pause_pressed.emit,
                 }
             )
-            hotkeys.start()
-            self._hotkeys = hotkeys
-            if hotkeys.failed:
-                problems = "; ".join(f"{k}: {v}" for k, v in hotkeys.failed.items())
-                self.statusBar().showMessage(f"Hotkey unavailable - {problems}", 15000)
+            if hotkeys is not None:
+                hotkeys.start()
+                self._hotkeys = hotkeys
+                self._hotkeys_available = len(hotkeys.failed) < 2
+                if hotkeys.failed:
+                    problems = "; ".join(f"{k}: {v}" for k, v in hotkeys.failed.items())
+                    self.statusBar().showMessage(f"Hotkey unavailable - {problems}", 15000)
         except Exception:
             log.exception("Could not register global hotkeys")
         self._update_hotkey_label()
@@ -877,10 +895,29 @@ class MainWindow(QMainWindow):
             hotkeys.stop()  # type: ignore[attr-defined]
 
     def _update_hotkey_label(self) -> None:
+        if not getattr(self, "_hotkeys_available", True):
+            self.hotkey_label.setText(
+                "Global hotkeys are not available on this desktop   ·   "
+                "Use Stop or Esc in this window"
+            )
+            return
         self.hotkey_label.setText(
-            f"Emergency stop: {self.settings.stop_hotkey}   ·   "
-            f"Pause/Resume: {self.settings.pause_hotkey}   ·   Works from any window"
+            f"Emergency stop: {display_hotkey(self.settings.stop_hotkey)}   ·   "
+            f"Pause/Resume: {display_hotkey(self.settings.pause_hotkey)}   ·   "
+            "Works from any window"
         )
+
+    def show_platform_notice(self) -> None:
+        """Explain up front when typing cannot work yet (Wayland, macOS permission)."""
+        kind = session_type()
+        if kind == WAYLAND:
+            problem: str | None = WAYLAND_MESSAGE
+        elif kind == UNKNOWN:
+            problem = UNKNOWN_MESSAGE
+        else:
+            problem = permission_problem()
+        if problem:
+            self._set_status("Action needed", problem.splitlines()[0], "warning")
 
     # ================================================================== misc
     def show_about(self) -> None:

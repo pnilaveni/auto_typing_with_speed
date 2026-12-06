@@ -18,12 +18,22 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   QT_QPA_PLATFORM: offscreen
   PYTHONPATH: src
+  # Linux libraries Qt needs at run time (xcb platform plugin + offscreen rendering).
+  QT_LINUX_PACKAGES: >-
+    libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libglib2.0-0
+    libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0
+    libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 libxcb-xkb1
+  # AppImage tooling, pinned by version and SHA-256 (from the GitHub release asset digests).
+  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+  APPIMAGE_RUNTIME_URL: https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+  APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
 jobs:
   quality:
-    name: Lint, security checks and tests
-    runs-on: windows-2025
-    timeout-minutes: 20
+    name: Lint, type checks and security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,8 +44,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install pinned dependencies (hash-checked)
-        run: |
-          python -m pip install --require-hashes -r requirements/dev.txt
+        run: python -m pip install --require-hashes -r requirements/dev.txt
 
       - name: Formatting (ruff format)
         run: ruff format --check src tests scripts
@@ -43,31 +52,96 @@ jobs:
       - name: Lint (ruff)
         run: ruff check src tests scripts
 
-      - name: Type check (mypy)
-        run: mypy
+      - name: Type check (mypy) for every target platform
+        run: |
+          mypy --platform win32
+          mypy --platform darwin
+          mypy --platform linux
 
       - name: Security lint (bandit)
         run: bandit -c pyproject.toml -r src -q
-        env:
-          PYTHONIOENCODING: utf-8
 
       - name: Dependency vulnerabilities (pip-audit)
         run: |
           pip-audit --require-hashes --progress-spinner off -r requirements/runtime.txt
           pip-audit --require-hashes --progress-spinner off -r requirements/build.txt
 
-      - name: Tests
+  tests:
+    name: Unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Qt system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q $QT_LINUX_PACKAGES
+
+      - name: Install pinned dependencies (hash-checked)
+        run: python -m pip install --require-hashes -r requirements/dev.txt
+
+      - name: Tests (no real keystrokes)
         run: python -m pytest -m "not integration" --junitxml=test-results.xml
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: test-results-${{ matrix.os }}
           path: test-results.xml
           retention-days: 14
 
-  build:
+  integration:
+    # Real keystrokes into a Tk window of the test process. Kept apart from the unit tests.
+    # Linux runs under Xvfb and must pass. Hosted Windows/macOS runners may not give the test
+    # window keyboard focus, and macOS needs the Accessibility permission (not granted on
+    # hosted runners), so those legs report what happened but do not fail the workflow.
+    name: Integration typing (${{ matrix.os }})
+    needs: tests
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-latest, ubuntu-latest]
+    env:
+      AUTOTYPE_INTEGRATION: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: X server and Qt libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb xauth $QT_LINUX_PACKAGES
+
+      - name: Install pinned dependencies (hash-checked)
+        run: python -m pip install --require-hashes -r requirements/dev.txt
+
+      - name: Real-keystroke tests (Linux, Xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m pytest -m integration -rs -v
+
+      - name: Real-keystroke tests (Windows/macOS)
+        if: runner.os != 'Linux'
+        run: python -m pytest -m integration -rs -v
+
+  build-windows:
     name: Build Windows executable
     needs: quality
     runs-on: windows-2025
@@ -82,11 +156,19 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install pinned build dependencies (hash-checked)
-        run: |
-          python -m pip install --require-hashes -r requirements/build.txt
+        run: python -m pip install --require-hashes -r requirements/build.txt
 
       - name: Build one-folder and one-file executables, self-test, package
         run: python scripts/build.py --onefile
+
+      - name: GUI smoke test of the packaged app (real window)
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: windows
+        run: |
+          ./dist/AutoTypeExpress/AutoTypeExpress.exe --gui-smoke-test 3 --screenshot build/gui-smoke-windows.png | Out-File build/gui-smoke-windows.json
+          Get-Content build/gui-smoke-windows.json
+          if (-not (Get-Content build/gui-smoke-windows.json -Raw | ConvertFrom-Json).passed) { throw "GUI smoke test failed" }
 
       - name: Microsoft Defender scan (informational)
         shell: pwsh
@@ -102,4 +184,154 @@ jobs:
             dist/*.exe
             dist/SHA256SUMS.txt
             build/build-summary-*.json
+            build/gui-smoke-*
+          retention-days: 14
+
+  build-macos:
+    name: Build macOS app (${{ matrix.arch }})
+    needs: quality
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install pinned build dependencies (hash-checked)
+        run: python -m pip install --require-hashes -r requirements/build.txt
+
+      - name: Build the .app, self-test, package as DMG
+        run: python scripts/build.py
+
+      - name: Check architecture and code signature
+        run: |
+          exe="dist/AutoType Express.app/Contents/MacOS/AutoTypeExpress"
+          file "$exe"
+          lipo -archs "$exe" | grep -qw "${{ matrix.arch }}"
+          # PyInstaller signs ad hoc; this only proves the bundle is intact, not trusted.
+          codesign --verify --deep --strict --verbose=2 "dist/AutoType Express.app"
+          codesign -dv "dist/AutoType Express.app" 2>&1 | grep -E "Identifier|Signature|TeamIdentifier"
+          hdiutil verify dist/*.dmg
+
+      - name: GUI smoke test of the packaged app (real Cocoa window)
+        run: |
+          env -u QT_QPA_PLATFORM "dist/AutoType Express.app/Contents/MacOS/AutoTypeExpress" \
+            --gui-smoke-test 3 --screenshot build/gui-smoke-macos-${{ matrix.arch }}.png \
+            | tee build/gui-smoke-macos-${{ matrix.arch }}.json
+          python -c "import json,sys; sys.exit(0 if json.load(open('build/gui-smoke-macos-${{ matrix.arch }}.json'))['passed'] else 1)"
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AutoTypeExpress-macos-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS.txt
+            build/build-summary-*.json
+            build/gui-smoke-*
+          retention-days: 14
+
+  build-linux:
+    # Built on the oldest supported Ubuntu so the binaries run on newer glibc versions too.
+    name: Build Linux app
+    needs: quality
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Qt system libraries (bundled where Qt needs them)
+        run: sudo apt-get update -q && sudo apt-get install -y -q $QT_LINUX_PACKAGES
+
+      - name: Install pinned build dependencies (hash-checked)
+        run: python -m pip install --require-hashes -r requirements/build.txt
+
+      - name: Download pinned AppImage tools (SHA-256 verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/appimage"
+          cd "$RUNNER_TEMP/appimage"
+          curl -fsSL -o appimagetool "$APPIMAGETOOL_URL"
+          curl -fsSL -o runtime "$APPIMAGE_RUNTIME_URL"
+          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c -
+          echo "$APPIMAGE_RUNTIME_SHA256  runtime" | sha256sum -c -
+          chmod +x appimagetool
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimage/appimagetool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_RUNTIME=$RUNNER_TEMP/appimage/runtime" >> "$GITHUB_ENV"
+
+      - name: Build, self-test, package (tar.gz + AppImage)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1" # run appimagetool without FUSE
+        run: python scripts/build.py
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AutoTypeExpress-linux-x86_64-${{ github.sha }}
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+            dist/SHA256SUMS.txt
+            build/build-summary-*.json
+          retention-days: 14
+
+  smoke-linux:
+    # Runs the packages built on 22.04 on the current Ubuntu, on a real X server (Xvfb).
+    name: Linux package smoke test (ubuntu-latest, X11)
+    needs: build-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: AutoTypeExpress-linux-x86_64-${{ github.sha }}
+
+      - name: X server and Qt system libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb xauth $QT_LINUX_PACKAGES
+
+      - name: Verify checksums
+        run: cd dist && sha256sum -c SHA256SUMS.txt
+
+      - name: Portable tar.gz - self-test and GUI smoke test on X11
+        env:
+          QT_QPA_PLATFORM: xcb
+        run: |
+          mkdir portable && tar -xzf dist/*.tar.gz -C portable
+          app=portable/AutoTypeExpress/AutoTypeExpress
+          xvfb-run -a "$app" --self-test
+          xvfb-run -a "$app" --gui-smoke-test 3 --screenshot gui-smoke-linux-tar.png | tee gui-smoke-linux-tar.json
+          grep -q '"passed": true' gui-smoke-linux-tar.json
+
+      - name: AppImage - GUI smoke test on X11
+        env:
+          QT_QPA_PLATFORM: xcb
+          APPIMAGE_EXTRACT_AND_RUN: "1" # hosted runners have no FUSE
+        run: |
+          chmod +x dist/*.AppImage
+          xvfb-run -a dist/*.AppImage --gui-smoke-test 3 --screenshot gui-smoke-linux-appimage.png | tee gui-smoke-linux-appimage.json
+          grep -q '"passed": true' gui-smoke-linux-appimage.json
+
+      - name: Upload smoke-test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gui-smoke-linux-${{ github.sha }}
+          path: gui-smoke-*
           retention-days: 14

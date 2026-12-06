@@ -1,2 +1,7 @@
-# Runtime dependencies of AutoType Express.
+# Runtime dependencies of AutoType Express (all platforms).
 PySide6-Essentials==6.12.1
+# macOS: Quartz keyboard events and the Accessibility permission check
+pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices==13.1 ; sys_platform == "darwin"
+# Linux X11: XTEST keyboard events, focus and hotkeys
+python-xlib==0.33 ; sys_platform == "linux"
