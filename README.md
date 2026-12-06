@@ -60,17 +60,24 @@ shared.
 
 ## Download and install
 
-1. Open the [latest release](https://github.com/pnilaveni/auto_typing_with_speed/releases/latest).
-2. Download **`AutoTypeExpress-<version>-win64.zip`** (recommended).
-3. Optional: verify the download (see [Verify your download](#verify-your-download)).
-4. Right-click the ZIP, choose **Extract All…**, and run `AutoTypeExpress.exe` from the
+**Latest version: 2.0.0 for Windows** ([release notes](https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.0.0))
+
+| Download | |
+| --- | --- |
+| [**AutoTypeExpress-2.0.0-win64.zip**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.0.0/AutoTypeExpress-2.0.0-win64.zip) | **Recommended.** Unzip and run `AutoTypeExpress.exe`. |
+| [AutoTypeExpress-2.0.0-win64-portable.exe](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.0.0/AutoTypeExpress-2.0.0-win64-portable.exe) | Single file, no unzipping. |
+| [SHA256SUMS.txt](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.0.0/SHA256SUMS.txt) | Checksums to verify the downloads. |
+
+1. Download the ZIP above. All versions are on the
+   [Releases page](https://github.com/pnilaveni/auto_typing_with_speed/releases).
+2. Optional: verify the download (see [Verify your download](#verify-your-download)).
+3. Right-click the ZIP, choose **Extract All…**, and run `AutoTypeExpress.exe` from the
    extracted folder. Keep the files in that folder together.
 
-A single-file `AutoTypeExpress-<version>-win64-portable.exe` is also published. It is convenient
-but starts more slowly and is more likely to be flagged by antivirus heuristics, because it
-unpacks itself into a temporary folder every time it starts.
+The single-file portable EXE is convenient but starts more slowly and is more likely to be flagged
+by antivirus heuristics, because it unpacks itself into a temporary folder every time it starts.
 
-> **Windows SmartScreen or antivirus warnings.** Unless a release says it is code-signed, the
+> **Version 2.0.0 is not code-signed.** Unless a release says it is code-signed, the
 > executables are **not signed**, and Windows may show *"Windows protected your PC"* or your
 > antivirus may warn about a new, unsigned file. Only run files downloaded from this repository's
 > Releases page, check the SHA-256 checksum, and read
