@@ -28,6 +28,7 @@ _PATHS: dict[str, str] = {
     "clear": f'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {_STROKE}/>',
     "open": f'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 '
     f'1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" {_STROKE}/>',
+    "lorem": f'<path d="M4 6h16M4 10h16M4 14h16M4 18h10" {_STROKE}/>',
     "save": f'<path d="M5 4h11l3 3v13H5z" {_STROKE}/><path d="M8 4v5h7V4M8 20v-6h8v6" {_STROKE}/>',
     "delete": f'<path d="M6 6l12 12M18 6L6 18" {_STROKE}/>',
     "info": f'<circle cx="12" cy="12" r="9" {_STROKE}/><path d="M12 11v6M12 7.5v.5" {_STROKE}/>',

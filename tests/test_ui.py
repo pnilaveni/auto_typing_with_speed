@@ -360,3 +360,31 @@ def test_restore_defaults_keeps_presets(window: MainWindow) -> None:
 
 def test_outcome_enum_labels_cover_all() -> None:
     assert {o.value for o in Outcome} == {"completed", "cancelled", "failed"}
+
+
+def test_dummy_text_button_fills_complete_lorem_ipsum(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
+    from autotype_express.text import LOREM_IPSUM
+
+    assert window.dummy_button.text() == "Dummy text"
+    assert window.dummy_button.isEnabled()
+    window.editor.setPlainText("my own text")
+    window.dummy_button.click()
+    assert window.editor.toPlainText() == LOREM_IPSUM
+    assert LOREM_IPSUM.startswith("Lorem ipsum dolor sit amet, consectetur adipiscing elit")
+    assert LOREM_IPSUM.endswith("sunt in culpa qui officia deserunt mollit anim id est laborum.")
+    qtbot.waitUntil(lambda: "69 words" in window.counter_label.text())
+    assert window.start_button.isEnabled()
+    window.editor.undo()  # replacing the user's text can be undone
+    assert window.editor.toPlainText() == "my own text"
+
+
+def test_dummy_text_disabled_while_typing(qtbot, window: MainWindow, backend: FakeBackend) -> None:  # type: ignore[no-untyped-def]
+    window.editor.setPlainText("x" * 400)
+    window.start_typing()
+    assert window.session is not None
+    assert not window.dummy_button.isEnabled()
+    window.insert_dummy_text()  # ignored while a session runs
+    assert window.editor.toPlainText() == "x" * 400
+    window.stop_typing()
+    wait_idle(qtbot, window)
+    assert window.dummy_button.isEnabled()

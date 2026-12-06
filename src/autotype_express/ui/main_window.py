@@ -63,7 +63,7 @@ from autotype_express.platform import (
     permission_problem,
     session_type,
 )
-from autotype_express.text import count_words
+from autotype_express.text import LOREM_IPSUM, count_words
 from autotype_express.ui import icons, theme
 from autotype_express.ui.bridge import EngineBridge, HotkeyBridge
 
@@ -225,10 +225,21 @@ class MainWindow(QMainWindow):
         head = QHBoxLayout()
         head.addWidget(_label("Text to type", "sectionTitle"))
         head.addStretch(1)
+        self.dummy_button = self._tool_button(
+            "lorem", "Fill the editor with Lorem Ipsum dummy text", self.insert_dummy_text
+        )
+        self.dummy_button.setText("Dummy text")
+        self.dummy_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.paste_button = self._tool_button("paste", "Paste from clipboard", self.paste_text)
         self.open_button = self._tool_button("open", "Open a text file", self.open_file)
         self.clear_button = self._tool_button("clear", "Clear text", self.clear_text)
-        for b in (self.paste_button, self.open_button, self.clear_button):
+        self._editor_tools = (
+            self.dummy_button,
+            self.paste_button,
+            self.open_button,
+            self.clear_button,
+        )
+        for b in self._editor_tools:
             head.addWidget(b)
         layout.addLayout(head)
 
@@ -674,6 +685,14 @@ class MainWindow(QMainWindow):
         self.editor.setFocus()
         self.editor.paste()
 
+    def insert_dummy_text(self) -> None:
+        """Replace the editor's text with the Lorem Ipsum passage (undo with Ctrl+Z)."""
+        if self.session is not None:
+            return
+        self.editor.setFocus()
+        self.editor.selectAll()
+        self.editor.textCursor().insertText(LOREM_IPSUM)  # keeps undo history
+
     def clear_text(self) -> None:
         if self.editor.toPlainText() and self.session is None:
             self.editor.selectAll()
@@ -852,7 +871,7 @@ class MainWindow(QMainWindow):
         )
         self.editor.setReadOnly(True)
         self.settings_panel.setEnabled(False)
-        for b in (self.paste_button, self.open_button, self.clear_button):
+        for b in self._editor_tools:
             b.setEnabled(False)
 
     def _set_idle_ui(self) -> None:
@@ -863,7 +882,7 @@ class MainWindow(QMainWindow):
         self.stop_button.setEnabled(False)
         self.editor.setReadOnly(False)
         self.settings_panel.setEnabled(True)
-        for b in (self.paste_button, self.open_button, self.clear_button):
+        for b in self._editor_tools:
             b.setEnabled(True)
 
     # ================================================================== hotkeys
