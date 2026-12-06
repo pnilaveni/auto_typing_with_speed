@@ -362,20 +362,26 @@ def test_outcome_enum_labels_cover_all() -> None:
     assert {o.value for o in Outcome} == {"completed", "cancelled", "failed"}
 
 
-def test_dummy_text_button_fills_complete_lorem_ipsum(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
-    from autotype_express.text import LOREM_IPSUM
+def test_dummy_text_button_inserts_complete_sample(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
+    from autotype_express.text import DUMMY_TEXT_SECTIONS, dummy_text
 
     assert window.dummy_button.text() == "Dummy text"
     assert window.dummy_button.isEnabled()
     window.editor.setPlainText("my own text")
     window.dummy_button.click()
-    assert window.editor.toPlainText() == LOREM_IPSUM
-    assert LOREM_IPSUM.startswith("Lorem ipsum dolor sit amet, consectetur adipiscing elit")
-    assert LOREM_IPSUM.endswith("sunt in culpa qui officia deserunt mollit anim id est laborum.")
-    qtbot.waitUntil(lambda: "69 words" in window.counter_label.text())
+    inserted = window.editor.toPlainText()
+    assert inserted == dummy_text()  # all five sections, exactly as stored
+    assert tuple(inserted.split("\n")[0::3]) == DUMMY_TEXT_SECTIONS
+    qtbot.waitUntil(
+        lambda: window.counter_label.text() == "4,409 characters · 703 words · 15 lines"
+    )
     assert window.start_button.isEnabled()
+    window.dummy_button.click()  # clicking again replaces, never appends
+    assert window.editor.toPlainText() == dummy_text()
+    window.editor.undo()
     window.editor.undo()  # replacing the user's text can be undone
     assert window.editor.toPlainText() == "my own text"
+    qtbot.waitUntil(lambda: window.counter_label.text() == "11 characters · 3 words · 1 line")
 
 
 def test_dummy_text_disabled_while_typing(qtbot, window: MainWindow, backend: FakeBackend) -> None:  # type: ignore[no-untyped-def]

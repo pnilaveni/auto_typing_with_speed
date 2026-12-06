@@ -8,6 +8,8 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 from enum import Enum
+from functools import cache
+from importlib import resources
 
 
 class ActionKind(Enum):
@@ -116,12 +118,24 @@ def count_words(text: str) -> int:
     return len(text.split())
 
 
-# The standard Lorem Ipsum passage, complete and unmodified, used by the "Dummy text" button.
-LOREM_IPSUM = (
-    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt "
-    "ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation "
-    "ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in "
-    "reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur "
-    "sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est "
-    "laborum."
+# Sample text for the "Dummy text" button: five sections (the standard Lorem Ipsum passage, Cicero's
+# de Finibus 1.10.32 and 1.10.33 and H. Rackham's 1914 translations), stored unmodified in a bundled
+# UTF-8 resource so that Windows, macOS and Linux builds all use the same file.
+DUMMY_TEXT_RESOURCE = "assets/dummy_text.txt"
+DUMMY_TEXT_SECTIONS = (
+    "The standard Lorem Ipsum passage, used since 1966",
+    'Section 1.10.32 of "de Finibus Bonorum et Malorum", written by Cicero in 45 BC',
+    "1914 translation by H. Rackham",
+    'Section 1.10.33 of "de Finibus Bonorum et Malorum", written by Cicero in 45 BC',
+    "1914 translation by H. Rackham",
 )
+DUMMY_TEXT_LENGTH = 4409
+DUMMY_TEXT_CRC32 = 0x12E7100E  # zlib.crc32 of the UTF-8 bytes; the tests also check SHA-256
+
+
+@cache
+def dummy_text() -> str:
+    """Return the complete dummy text exactly as stored (LF line breaks, no trailing newline)."""
+    data = resources.files("autotype_express").joinpath(DUMMY_TEXT_RESOURCE).read_bytes()
+    # A checkout with CRLF conversion must not change the text the user gets.
+    return data.decode("utf-8").replace("\r\n", "\n")
