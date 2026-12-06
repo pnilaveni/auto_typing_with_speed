@@ -1,20 +1,27 @@
-"""End-to-end test that sends REAL keystrokes into a window of this process.
+"""End-to-end tests that send REAL keystrokes into windows of this process.
 
-Uses the platform's real backend: SendInput (Windows), Quartz events (macOS) or XTEST (Linux
-X11). It needs a desktop where the test window can take keyboard focus, so it is excluded from
+They use the platform's real backend: SendInput (Windows), Quartz events (macOS) or XTEST
+(Linux X11), the real focus tracker and the real global hotkeys. Global hotkeys are pressed with
+synthetic OS-level key events (SendInput, Quartz, XTEST), exactly as a keyboard would.
+
+They need a desktop where the test window can take keyboard focus, so they are excluded from
 the default run. Run explicitly with:
 
     AUTOTYPE_INTEGRATION=1 pytest -m integration
 
-* Linux CI runs it under Xvfb (an X server without a window manager).
+* Linux CI runs them twice: on a bare Xvfb display, and on Xvfb with a full XFCE session (the
+  xfwm4 window manager, panel and settings daemon), which is what a desktop user has.
 * macOS needs the Accessibility permission for the Python/terminal process; without it the
-  test is skipped (macOS silently drops events from untrusted processes).
+  tests are skipped (macOS silently drops events from untrusted processes).
 * Wayland sessions are skipped: synthetic input is not allowed there.
 
-The focus-loss guard keeps keystrokes from reaching any other window: if focus moves away the
-session pauses, the test stops it and is skipped.
+Set ``AUTOTYPE_REQUIRE_FOCUS=1`` to fail, instead of skip, when the test window cannot take
+keyboard focus, and ``AUTOTYPE_REQUIRE_WM=1`` to fail when no window manager is running (X11).
 
-The receiver is a Tk text widget. A Qt receiver is deliberately not used: Qt-based apps can
+The focus-loss guard keeps keystrokes from reaching any other window: if focus moves away
+unexpectedly the session pauses and the test stops it.
+
+The receivers are Tk text widgets. A Qt receiver is deliberately not used: Qt-based apps can
 misplace characters typed right after an emoji when input arrives quickly - see
 docs/TROUBLESHOOTING.md, "Known limitations".
 """
@@ -24,10 +31,14 @@ from __future__ import annotations
 import os
 import sys
 import time
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
-from autotype_express import platform
+from autotype_express import platform, settings, text
+from autotype_express.engine import Outcome, PauseReason, SessionConfig, State, TypingSession
+from tests.conftest import Recorder
 
 pytestmark = [
     pytest.mark.integration,
@@ -38,12 +49,207 @@ pytestmark = [
 ]
 
 TITLE = "AutoType Express integration test"
+DECOY_TITLE = "AutoType Express integration test - other window"
 SAMPLES = [
     'Hello, wörld! ¿Qué tal? 日本語 👋🏽 😀 "quotes" & <tags> 50% off!\nSecond line\tTab end.',
-    "Ελληνικά русский עברית é 👨‍👩‍👧 ~`!@#$^*()_+-={}[]|\\:;'<>,.?/",
+    "Ελληνικά русский עברית é 👨‍👩‍👧 ~`!@#$^*()_+-={}[]|\\:;'<>,.?/",
 ]
+LONG_ASCII = (
+    "The quick brown fox jumps over the lazy dog. 0123456789 Pack my box with five dozen "
+    "liquor jugs! "
+) * 3
+REQUIRE_FOCUS = os.environ.get("AUTOTYPE_REQUIRE_FOCUS") == "1"
 
 
+def _skip_or_fail(reason: str) -> None:
+    if REQUIRE_FOCUS:
+        pytest.fail(reason)
+    pytest.skip(reason)
+
+
+# --------------------------------------------------------------------------- desktop helpers
+def _macos_activate_this_app() -> None:
+    """Make this (Python/Tk) process the active application, as clicking its window would.
+
+    Uses the public AppKit API. Nothing about the system's security settings is changed.
+    """
+    try:
+        from AppKit import NSApplication  # type: ignore[import-not-found]
+    except ImportError:
+        return
+    NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+
+
+def _macos_diagnostics() -> str:
+    """Which app and windows are in front (owner names and process ids only)."""
+    try:
+        import Quartz  # type: ignore[import-not-found]
+        from AppKit import NSWorkspace  # type: ignore[import-not-found]
+    except ImportError:
+        return "Quartz/AppKit not available"
+    front = NSWorkspace.sharedWorkspace().frontmostApplication()
+    lines = [
+        f"our pid {os.getpid()}",
+        f"frontmost app {front.localizedName() if front else None} "
+        f"(pid {front.processIdentifier() if front else None})",
+    ]
+    options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
+    for info in list(Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or [])[:8]:
+        lines.append(
+            f"window {info.get('kCGWindowNumber')} layer {info.get('kCGWindowLayer')} "
+            f"owner {info.get('kCGWindowOwnerName')} pid {info.get('kCGWindowOwnerPID')}"
+        )
+    return "; ".join(lines)
+
+
+def _x11_wrapper(toplevel: Any) -> int:
+    """The X11 client window of a Tk toplevel (Tk wraps each toplevel in a wrapper window)."""
+    from Xlib import display  # type: ignore[import-untyped]
+
+    d = display.Display()
+    try:
+        return int(d.create_resource_object("window", toplevel.winfo_id()).query_tree().parent.id)
+    finally:
+        d.close()
+
+
+def _x11_request_activation(toplevel: Any) -> None:
+    """Ask the window manager to activate a window (EWMH _NET_ACTIVE_WINDOW, as a pager does)."""
+    from Xlib import X, display  # type: ignore[import-untyped]
+    from Xlib.protocol import event  # type: ignore[import-untyped]
+
+    d = display.Display()
+    try:
+        root = d.screen().root
+        window = d.create_resource_object("window", _x11_wrapper(toplevel))
+        message = event.ClientMessage(
+            window=window,
+            client_type=d.intern_atom("_NET_ACTIVE_WINDOW"),
+            data=(32, [2, X.CurrentTime, 0, 0, 0]),
+        )
+        root.send_event(message, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+        d.sync()
+    finally:
+        d.close()
+
+
+def x11_window_manager() -> str | None:
+    """Name of the running EWMH window manager, or None (bare X server)."""
+    from Xlib import display  # type: ignore[import-untyped]
+
+    d = display.Display()
+    try:
+        root = d.screen().root
+        check = root.get_full_property(d.intern_atom("_NET_SUPPORTING_WM_CHECK"), 0)
+        if check is None or not check.value:
+            return None
+        wm = d.create_resource_object("window", int(check.value[0]))
+        name = wm.get_full_property(d.intern_atom("_NET_WM_NAME"), 0)
+        value = name.value if name is not None else b"unknown"
+        return value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+    finally:
+        d.close()
+
+
+def _activate(toplevel: Any, widget: Any) -> None:
+    kind = platform.session_type()
+    toplevel.deiconify()
+    toplevel.lift()
+    if kind == platform.MACOS:
+        _macos_activate_this_app()
+    toplevel.focus_force()
+    widget.focus_set()
+    if kind == platform.WINDOWS:
+        import ctypes
+
+        ctypes.windll.user32.SetForegroundWindow(int(toplevel.wm_frame(), 16))
+    elif kind == platform.X11:
+        _x11_request_activation(toplevel)
+    toplevel.update()
+
+
+def _wait_for(root: Any, condition: Callable[[], bool], seconds: float, tick: float = 0.01) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        root.update()
+        if condition():
+            return True
+        time.sleep(tick)
+    root.update()
+    return condition()
+
+
+def _settle(root: Any, seconds: float = 0.5) -> None:
+    """Let queued keystrokes reach the widget."""
+    _wait_for(root, lambda: False, seconds)
+
+
+def _press_hotkey(combo: str) -> None:
+    """Press and release a key combination at the OS input level, like a physical keyboard."""
+    from autotype_express.platform import hotkeys
+
+    kind = platform.session_type()
+    if kind == platform.WINDOWS:
+        import ctypes
+
+        from autotype_express.platform.win32 import parse_hotkey
+
+        mods, vk = parse_hotkey(combo)
+        mod_keys = [k for bit, k in ((2, 0x11), (1, 0x12), (4, 0x10), (8, 0x5B)) if mods & bit]
+        user32 = ctypes.windll.user32
+        keyup = 0x0002
+        for key in mod_keys:
+            user32.keybd_event(key, 0, 0, 0)
+        user32.keybd_event(vk, 0, 0, 0)
+        user32.keybd_event(vk, 0, keyup, 0)
+        for key in reversed(mod_keys):
+            user32.keybd_event(key, 0, keyup, 0)
+    elif kind == platform.MACOS:
+        import Quartz  # type: ignore[import-not-found]
+
+        mods, code = hotkeys.mac_hotkey_codes(combo)
+        flags = 0
+        for bit, flag in (
+            (0x1000, Quartz.kCGEventFlagMaskControl),
+            (0x0800, Quartz.kCGEventFlagMaskAlternate),
+            (0x0200, Quartz.kCGEventFlagMaskShift),
+            (0x0100, Quartz.kCGEventFlagMaskCommand),
+        ):
+            if mods & bit:
+                flags |= flag
+        for down in (True, False):
+            event = Quartz.CGEventCreateKeyboardEvent(None, code, down)
+            Quartz.CGEventSetFlags(event, flags)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+    else:
+        from Xlib import XK, X, display  # type: ignore[import-untyped]
+        from Xlib.ext import xtest  # type: ignore[import-untyped]
+
+        from autotype_express.platform.x11 import _HOTKEY_KEYSYMS
+
+        parsed = hotkeys.parse(combo)
+        mod_syms = {
+            "ctrl": XK.XK_Control_L,
+            "alt": XK.XK_Alt_L,
+            "shift": XK.XK_Shift_L,
+            "win": XK.XK_Super_L,
+        }
+        d = display.Display()
+        try:
+            mod_codes = [d.keysym_to_keycode(mod_syms[m]) for m in sorted(parsed.modifiers)]
+            code = d.keysym_to_keycode(_HOTKEY_KEYSYMS.get(parsed.key) or ord(parsed.key))
+            for key in mod_codes:
+                xtest.fake_input(d, X.KeyPress, key)
+            xtest.fake_input(d, X.KeyPress, code)
+            xtest.fake_input(d, X.KeyRelease, code)
+            for key in reversed(mod_codes):
+                xtest.fake_input(d, X.KeyRelease, key)
+            d.sync()
+        finally:
+            d.close()
+
+
+# ---------------------------------------------------------------------------------- fixtures
 @pytest.fixture(scope="module")
 def backend():  # type: ignore[no-untyped-def]
     kind = platform.session_type()
@@ -57,92 +263,398 @@ def backend():  # type: ignore[no-untyped-def]
     return platform.default_backend()
 
 
+class Desktop:
+    """Two Tk windows of this process: the destination and an 'other application' window."""
+
+    def __init__(self) -> None:
+        import tkinter as tk
+
+        self.root = tk.Tk()
+        self.root.title(TITLE)
+        self.widget = tk.Text(self.root, width=90, height=12)
+        self.widget.pack()
+        self.decoy = tk.Toplevel(self.root)
+        self.decoy.title(DECOY_TITLE)
+        self.decoy.geometry("+420+360")
+        self.decoy_widget = tk.Text(self.decoy, width=50, height=6)
+        self.decoy_widget.pack()
+        if platform.session_type() == platform.WINDOWS:
+            # Windows only: keeps the window above the runner's console. On macOS a top-most
+            # window moves to a floating layer, which is not where a normal app window lives.
+            self.root.attributes("-topmost", True)
+        self.tracker = platform.default_focus_tracker()
+        self.main_handle: int | None = None
+        self.root.update()
+
+    def typed(self) -> str:
+        return str(self.widget.get("1.0", "end-1c"))
+
+    def decoy_typed(self) -> str:
+        return str(self.decoy_widget.get("1.0", "end-1c"))
+
+    def focus_main(self) -> None:
+        """Give the destination window keyboard focus and remember its handle."""
+        self.widget.delete("1.0", "end")
+        self.decoy_widget.delete("1.0", "end")
+        _activate(self.root, self.widget)
+
+        def ours() -> bool:
+            handle = self.tracker.foreground()
+            if (
+                handle
+                and self.tracker.is_own_window(handle)
+                and (self.main_handle is None or handle == self.main_handle)
+            ):
+                return True
+            # Bare Xvfb has no window manager, so there is no _NET_ACTIVE_WINDOW; Tk's own
+            # focus is enough there because no other application runs on that display.
+            return (
+                platform.session_type() == platform.X11
+                and x11_window_manager() is None
+                and self.widget.focus_get() is self.widget
+            )
+
+        if not _wait_for(self.root, ours, 5):
+            detail = ""
+            if platform.session_type() == platform.MACOS:
+                detail = " - " + _macos_diagnostics()
+            _skip_or_fail(f"test window could not take keyboard focus on this desktop{detail}")
+        handle = self.tracker.foreground()
+        if handle and self.tracker.is_own_window(handle):
+            self.main_handle = handle
+
+    def focus_decoy(self) -> bool:
+        _activate(self.decoy, self.decoy_widget)
+
+        def other() -> bool:
+            handle = self.tracker.foreground()
+            return bool(handle) and handle != self.main_handle
+
+        return _wait_for(self.root, other, 5)
+
+    def destroy(self) -> None:
+        self.root.destroy()
+
+
 @pytest.fixture(scope="module")
-def tk_window():  # type: ignore[no-untyped-def]
-    """One Tk window for the whole module (re-initialising Tcl repeatedly is unreliable)."""
-    import tkinter as tk
-
-    root = tk.Tk()
-    root.title(TITLE)
-    widget = tk.Text(root, width=90, height=8)
-    widget.pack()
-    yield root, widget
-    root.destroy()
+def desktop():  # type: ignore[no-untyped-def]
+    """One Tk root for the whole module (re-initialising Tcl repeatedly is unreliable)."""
+    d = Desktop()
+    yield d
+    d.destroy()
 
 
-def _focus_is_ours(tracker, widget) -> bool:  # type: ignore[no-untyped-def]
-    handle = tracker.foreground()
-    if handle and (tracker.is_own_window(handle) or tracker.title(handle) == TITLE):
-        return True
-    # Xvfb has no window manager, so there is no _NET_ACTIVE_WINDOW; Tk's own focus is enough
-    # there because no other application is running on that display.
-    return platform.session_type() == platform.X11 and widget.focus_get() is widget
+class AllowOwnWindow:
+    """The receivers are this process's windows, so the 'never type into itself' guard is
+    relaxed. Everything else (the real foreground window, focus-change detection) is real."""
+
+    def __init__(self, tracker: Any) -> None:
+        self._tracker = tracker
+
+    def foreground(self) -> int | None:
+        return self._tracker.foreground()  # type: ignore[no-any-return]
+
+    def is_own_window(self, handle: int | None) -> bool:
+        return False
+
+    def title(self, handle: int | None) -> str:
+        return self._tracker.title(handle)  # type: ignore[no-any-return]
 
 
-def _type_into_tk(backend, tk_window, text: str, delay_ms: int) -> tuple[str, object]:  # type: ignore[no-untyped-def]
-    from autotype_express.engine import SessionConfig, TypingSession
-    from tests.conftest import Recorder
+class TimedRecorder(Recorder):
+    def __init__(self) -> None:
+        super().__init__()
+        self.typing_started: float | None = None
+        self.finished_at: float | None = None
 
-    root, widget = tk_window
-    widget.delete("1.0", "end")
-    root.lift()
-    root.attributes("-topmost", True)
-    root.focus_force()
-    widget.focus_set()
-    tracker = platform.default_focus_tracker()
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        root.update()
-        if _focus_is_ours(tracker, widget):
-            break
-        time.sleep(0.02)
-    else:
-        pytest.skip("test window could not take keyboard focus on this desktop")
+    def on_state(self, state: State, reason: PauseReason | None) -> None:
+        if state is State.TYPING and self.typing_started is None:
+            self.typing_started = time.monotonic()
+        super().on_state(state, reason)
 
-    class AllowOwnWindow:
-        """The receiver is our own window, so the 'never type into itself' guard is relaxed."""
+    def on_finished(self, outcome: Outcome, message: str, typed: int) -> None:
+        self.finished_at = time.monotonic()
+        super().on_finished(outcome, message, typed)
 
-        def foreground(self) -> int | None:
-            return tracker.foreground()
 
-        def is_own_window(self, handle: int | None) -> bool:
-            return False
-
-        def title(self, handle: int | None) -> str:
-            return tracker.title(handle)
-
-    rec = Recorder()
-    session = TypingSession(
-        SessionConfig(text=text, char_delay_ms=delay_ms, start_delay_s=0.2, resume_delay_s=0),
-        backend,
-        AllowOwnWindow(),
-        rec,
-    )
+def _run(
+    backend: Any,
+    desktop: Desktop,
+    config: SessionConfig,
+    *,
+    on_tick: Callable[[TypingSession, TimedRecorder], None] | None = None,
+    timeout: float = 120,
+    allow_pause: bool = False,
+) -> TimedRecorder:
+    """Type ``config.text`` into the destination window and wait until the session ends."""
+    desktop.focus_main()
+    rec = TimedRecorder()
+    session = TypingSession(config, backend, AllowOwnWindow(desktop.tracker), rec)
     session.start()
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + timeout
+    unexpected_pause = False
     while not rec.done.is_set() and time.monotonic() < deadline:
-        if rec.paused.is_set():
+        if on_tick is not None:
+            on_tick(session, rec)
+        if rec.paused.is_set() and not allow_pause:
+            unexpected_pause = True
             session.stop()
-        root.update()
+        desktop.root.update()
         time.sleep(0.005)
     session.stop()
-    session.join(2)
-    for _ in range(50):
-        root.update()
-        time.sleep(0.01)
-    if rec.paused.is_set():
-        pytest.skip("focus moved away from the test window during the run")
-    return widget.get("1.0", "end-1c"), rec.result
+    session.join(5)
+    _settle(desktop.root)
+    if unexpected_pause:
+        _skip_or_fail("focus moved away from the test window during the run")
+    assert rec.done.is_set(), "the typing session did not finish in time"
+    return rec
+
+
+def _hotkey_service(bindings: dict[str, Callable[[], None]]):  # type: ignore[no-untyped-def]
+    service = platform.create_hotkeys(bindings)
+    if service is None:
+        pytest.skip("global hotkeys are not available on this desktop")
+    service.start()
+    return service
+
+
+def _first_working(service: Any, candidates: tuple[str, ...]) -> str | None:
+    for combo in candidates:
+        if combo not in service.failed:
+            return combo
+    return None
+
+
+# -------------------------------------------------------------------------------------- tests
+def test_desktop_environment(record_property) -> None:  # type: ignore[no-untyped-def]
+    """Records which desktop the run used (shown in the JUnit report)."""
+    kind = platform.session_type()
+    record_property("session", kind)
+    record_property("platform", sys.platform)
+    if kind == platform.X11:
+        wm = x11_window_manager()
+        record_property("window_manager", wm or "none")
+        if os.environ.get("AUTOTYPE_REQUIRE_WM") == "1":
+            assert wm, "a window manager was required for this run, but none is running"
 
 
 @pytest.mark.parametrize("delay_ms", [5, 30])
-@pytest.mark.parametrize("text", SAMPLES, ids=["mixed", "scripts-symbols"])
-def test_real_keystrokes_type_text_exactly(backend, tk_window, text: str, delay_ms: int) -> None:  # type: ignore[no-untyped-def]
-    from autotype_express.engine import Outcome
+@pytest.mark.parametrize("sample", SAMPLES, ids=["mixed", "scripts-symbols"])
+def test_real_keystrokes_type_text_exactly(backend, desktop, sample: str, delay_ms: int) -> None:  # type: ignore[no-untyped-def]
+    """Unicode (accents, CJK, RTL scripts), emoji with modifiers and ZWJ, symbols, Enter, Tab."""
+    rec = _run(
+        backend,
+        desktop,
+        SessionConfig(text=sample, char_delay_ms=delay_ms, start_delay_s=0.2, resume_delay_s=0),
+    )
+    assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
+    assert desktop.typed() == sample
 
-    typed, result = _type_into_tk(backend, tk_window, text, delay_ms)
-    assert result is not None and result[0] is Outcome.COMPLETED, result  # type: ignore[index]
-    assert typed == text
+
+def test_complete_dummy_text_typed_exactly(backend, desktop, record_property) -> None:  # type: ignore[no-untyped-def]
+    """The full five-section Dummy Text (4,409 characters, 14 line breaks) arrives intact."""
+    sample = text.dummy_text()
+    assert len(sample) == text.DUMMY_TEXT_LENGTH
+    rec = _run(
+        backend,
+        desktop,
+        SessionConfig(text=sample, char_delay_ms=2, start_delay_s=0.2, resume_delay_s=0),
+        timeout=300,
+    )
+    assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
+    typed = desktop.typed()
+    record_property("dummy_text_chars_typed", len(typed))
+    assert typed == sample
+
+
+def test_repeats_with_enter_between(backend, desktop) -> None:  # type: ignore[no-untyped-def]
+    unit = "Repeat ✓ 🙂 ü"
+    rec = _run(
+        backend,
+        desktop,
+        SessionConfig(
+            text=unit,
+            char_delay_ms=10,
+            start_delay_s=0.2,
+            repeat_count=3,
+            newline_between_repeats=True,
+            jitter_pct=40,
+            resume_delay_s=0,
+        ),
+    )
+    assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
+    assert desktop.typed() == "\n".join([unit] * 3)
+
+
+def test_typing_speed_follows_the_delay(backend, desktop, record_property) -> None:  # type: ignore[no-untyped-def]
+    delay_ms = 25
+    sample = LONG_ASCII[:80]
+    rec = _run(
+        backend,
+        desktop,
+        SessionConfig(text=sample, char_delay_ms=delay_ms, start_delay_s=0.2, resume_delay_s=0),
+    )
+    assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
+    assert desktop.typed() == sample
+    assert rec.typing_started is not None and rec.finished_at is not None
+    elapsed = rec.finished_at - rec.typing_started
+    expected = len(sample) * delay_ms / 1000
+    record_property("speed_expected_s", round(expected, 3))
+    record_property("speed_measured_s", round(elapsed, 3))
+    record_property("chars_per_second", round(len(sample) / elapsed, 1))
+    assert elapsed >= expected * 0.95, f"typed too fast: {elapsed:.2f}s for {expected:.2f}s"
+    assert elapsed <= expected * 2 + 1.5, f"typed too slowly: {elapsed:.2f}s for {expected:.2f}s"
+
+
+def test_pause_and_resume_with_global_hotkey(backend, desktop, record_property) -> None:  # type: ignore[no-untyped-def]
+    holder: dict[str, TypingSession] = {}
+
+    def toggle() -> None:
+        session = holder.get("session")
+        if session is None:
+            return
+        if session.state is State.PAUSED:
+            session.resume()
+        else:
+            session.pause()
+
+    bindings = dict.fromkeys(settings.PAUSE_HOTKEYS, toggle)
+    service = _hotkey_service(bindings)
+    try:
+        combo = _first_working(service, settings.PAUSE_HOTKEYS)
+        if combo is None:
+            pytest.fail(f"no pause hotkey could be registered: {service.failed}")
+        record_property("pause_hotkey", combo)
+        record_property("hotkeys_unavailable", repr(service.failed))
+        sample = LONG_ASCII[:160]
+        steps = {"pressed": 0.0, "paused_len": -1, "resumed": False}
+
+        def tick(session: TypingSession, rec: TimedRecorder) -> None:
+            holder["session"] = session
+            typed = len(desktop.typed())
+            if not steps["pressed"] and typed >= 20:
+                _press_hotkey(combo)
+                steps["pressed"] = time.monotonic()
+            elif steps["pressed"] and not steps["resumed"] and rec.paused.is_set():
+                assert (State.PAUSED, PauseReason.USER) in rec.states, rec.states
+                _settle(desktop.root, 0.4)
+                steps["paused_len"] = len(desktop.typed())
+                _settle(desktop.root, 1.0)
+                assert len(desktop.typed()) == steps["paused_len"], "typed while paused"
+                _press_hotkey(combo)
+                steps["resumed"] = True
+            elif steps["pressed"] and not rec.paused.is_set():
+                assert time.monotonic() - steps["pressed"] < 5, "the pause hotkey had no effect"
+
+        rec = _run(
+            backend,
+            desktop,
+            SessionConfig(text=sample, char_delay_ms=20, start_delay_s=0.2, resume_delay_s=0),
+            on_tick=tick,
+            allow_pause=True,
+        )
+    finally:
+        service.stop()
+    assert steps["resumed"], "the session was never paused by the hotkey"
+    assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
+    assert 0 < steps["paused_len"] < len(sample)
+    record_property("chars_before_pause", steps["paused_len"])
+    assert desktop.typed() == sample
+
+
+def test_emergency_stop_with_global_hotkey(backend, desktop, record_property) -> None:  # type: ignore[no-untyped-def]
+    holder: dict[str, TypingSession] = {}
+
+    def stop() -> None:
+        session = holder.get("session")
+        if session is not None:
+            session.stop()
+
+    service = _hotkey_service(dict.fromkeys(settings.STOP_HOTKEYS, stop))
+    try:
+        combo = _first_working(service, settings.STOP_HOTKEYS)
+        if combo is None:
+            pytest.fail(f"no stop hotkey could be registered: {service.failed}")
+        record_property("stop_hotkey", combo)
+        record_property("hotkeys_unavailable", repr(service.failed))
+        sample = text.dummy_text()
+        pressed: list[float] = []
+
+        def tick(session: TypingSession, rec: TimedRecorder) -> None:
+            holder["session"] = session
+            if not pressed and len(desktop.typed()) >= 40:
+                _press_hotkey(combo)
+                pressed.append(time.monotonic())
+            if pressed:
+                assert time.monotonic() - pressed[0] < 5, "the stop hotkey had no effect"
+
+        rec = _run(
+            backend,
+            desktop,
+            SessionConfig(text=sample, char_delay_ms=10, start_delay_s=0.2, resume_delay_s=0),
+            on_tick=tick,
+        )
+    finally:
+        service.stop()
+    assert pressed, "the stop hotkey was never pressed"
+    assert rec.result is not None and rec.result[0] is Outcome.CANCELLED, rec.result
+    assert rec.finished_at is not None
+    record_property("stop_latency_s", round(rec.finished_at - pressed[0], 3))
+    typed = desktop.typed()
+    _settle(desktop.root, 1.0)
+    assert desktop.typed() == typed, "keystrokes arrived after the emergency stop"
+    record_property("chars_before_stop", len(typed))
+    assert 40 <= len(typed) < len(sample)
+    assert sample.startswith(typed)
+
+
+def test_focus_change_pauses_and_nothing_reaches_the_other_window(
+    backend, desktop, record_property
+) -> None:  # type: ignore[no-untyped-def]
+    sample = LONG_ASCII[:150]
+    steps: dict[str, Any] = {"switched": False, "resumed": False, "len_at_pause": -1}
+
+    def tick(session: TypingSession, rec: TimedRecorder) -> None:
+        if desktop.main_handle is None:
+            session.stop()
+            return
+        if not steps["switched"] and len(desktop.typed()) >= 25:
+            steps["switched"] = True
+            if not desktop.focus_decoy():
+                session.stop()
+                steps["switch_failed"] = True
+        elif steps["switched"] and not steps["resumed"] and rec.paused.is_set():
+            assert (State.PAUSED, PauseReason.FOCUS_LOST) in rec.states, rec.states
+            _settle(desktop.root, 1.0)
+            steps["len_at_pause"] = len(desktop.typed())
+            steps["decoy_while_paused"] = desktop.decoy_typed()
+            _activate(desktop.root, desktop.widget)
+            if not _wait_for(
+                desktop.root, lambda: desktop.tracker.foreground() == desktop.main_handle, 5
+            ):
+                session.stop()
+                steps["switch_failed"] = True
+                return
+            steps["resumed"] = True
+            session.resume()
+
+    rec = _run(
+        backend,
+        desktop,
+        SessionConfig(text=sample, char_delay_ms=30, start_delay_s=0.2, resume_delay_s=0),
+        on_tick=tick,
+        allow_pause=True,
+    )
+    if desktop.main_handle is None:
+        _skip_or_fail("this desktop does not report which window is active")
+    if steps.get("switch_failed"):
+        _skip_or_fail("the other test window could not be activated on this desktop")
+    record_property("chars_before_focus_change", steps["len_at_pause"])
+    assert steps["resumed"], "typing did not pause when the other window became active"
+    assert steps["decoy_while_paused"] == "", "keystrokes reached the other window"
+    assert desktop.decoy_typed() == ""
+    assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
+    assert desktop.typed() == sample
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows ABI check")
