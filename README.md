@@ -1,91 +1,169 @@
-<h1 align="center" id="title">AutoType Express</h1>
-
-<p id="description">AutoType Express is a Python-powered tool that simulates typing at customizable speeds. Perfect for automation testing, this script mimics human typing with precision, offering a versatile solution for any scenario requiring automated text input. Whether you're testing software, demonstrating features, or creating controlled typing environments, AutoType Express delivers speed and accuracy in automated typing tasks.</p>
+<h1 align="center">
+  <img src="src/autotype_express/assets/icon.png" width="72" alt=""><br>
+  AutoType Express
+</h1>
 
 <p align="center">
-    <img src="https://img.shields.io/badge/pypi-v2.44.1-blue" alt="shields">
-    <img src="https://img.shields.io/badge/pyton-v2.x|3.x-blue" alt="shields">
-    <img src="https://img.shields.io/badge/License-MIT-green" alt="shields">
-    <img src="https://img.shields.io/badge/Platform-Windows|MAC|Linux-red" alt="shields">
-    <img src="https://img.shields.io/badge/just%20the%20message-8A2BE2" alt="shields">
+  Type any text into any Windows application at a speed you control.<br>
+  Unicode-aware · pause, resume and emergency stop · light and dark themes · no admin rights
 </p>
 
 <p align="center">
-    <img src="https://img.shields.io/badge/Dropbox-%233B4D98.svg?style=for-the-badge&logo=Dropbox&logoColor=white" alt="shields">
-    <img src="https://img.shields.io/badge/Google%20Drive-4285F4?style=for-the-badge&logo=googledrive&logoColor=white" alt="shields">
-     <img src="https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white" alt="shields">
-     <img src="https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="shields">
+  <a href="https://github.com/pnilaveni/auto_typing_with_speed/actions/workflows/ci.yml"><img src="https://github.com/pnilaveni/auto_typing_with_speed/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/pnilaveni/auto_typing_with_speed/releases/latest"><img src="https://img.shields.io/github/v/release/pnilaveni/auto_typing_with_speed?display_name=tag&sort=semver" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6" alt="Platform: Windows 10 and 11">
 </p>
 
+<p align="center">
+  <img src="docs/images/main-light.png" width="49%" alt="AutoType Express main window, light theme">
+  <img src="docs/images/main-dark.png" width="49%" alt="AutoType Express main window, dark theme">
+</p>
 
+AutoType Express sends your text to the active window as real keystrokes, one character at a
+time. It is useful for software and UI testing, product demos and screen recordings, filling
+fields that block pasting, and remote sessions or virtual machines where the clipboard is not
+shared.
 
-<h2>🚀 Demo</h2>
+## Features
 
-[demo url](demo url)
+- **Large text editor** with live character, word and line counts; paste, open `.txt` files or
+  type directly. A **Dummy text** button fills it with a five-section sample for quick tests:
+  the standard Lorem Ipsum passage, sections 1.10.32 and 1.10.33 of Cicero's *de Finibus
+  Bonorum et Malorum* and H. Rackham's 1914 translations (4,409 characters; `Ctrl+Z` restores
+  your previous text).
+- **Speed control**: 1 ms to 5 s between keystrokes (shown as words per minute), optional random
+  speed variation for a natural rhythm, start delay and repeat count.
+- **Start, Pause, Resume, Stop and Reset**, with a progress bar and clear status messages.
+- **Global hotkeys** that work from any window: emergency stop (default `Ctrl+Alt+Esc`) and
+  pause/resume (default `Ctrl+Alt+F11`). `Esc` also stops typing while AutoType Express is focused.
+- **Safe by default**
+  - pauses automatically if you switch to another window, so text never lands in the wrong place;
+  - never types into its own window;
+  - waits while you hold `Ctrl`, `Alt` or `Win`, so keystrokes cannot turn into shortcuts;
+  - only one typing session can run at a time.
+- **Full Unicode**: accented letters, any script (Chinese, Arabic, Hindi, …), emoji, symbols and
+  punctuation are typed independently of your keyboard layout. Line breaks become `Enter` and
+  tabs become `Tab`.
+- **Presets**: built-in Careful, Natural, Fast and Maximum, plus your own named presets.
+- **Remembers your settings** (and, only if you opt in, your text).
+- **Light, dark or system theme**, high-DPI aware, resizable layout.
+- **Lightweight and private**: no installer, no administrator rights, no network access, no
+  telemetry, and no keyboard hooks (the app never reads what you type).
 
-<h2>Project Screenshots:</h2>
+<p align="center">
+  <img src="docs/images/typing-light.png" width="49%" alt="Typing in progress">
+  <img src="docs/images/paused-dark.png" width="49%" alt="Paused because the destination window changed">
+</p>
 
-<img src="/project.png" width="1000" height="500"/>
-  
-<h2>🧐 Features</h2>
+## Download and install
 
-Here're some of the project's best features:
+1. Open the [latest release](https://github.com/pnilaveni/auto_typing_with_speed/releases/latest).
+2. Download **`AutoTypeExpress-<version>-win64.zip`** (recommended).
+3. Optional: verify the download (see [Verify your download](#verify-your-download)).
+4. Right-click the ZIP, choose **Extract All…**, and run `AutoTypeExpress.exe` from the
+   extracted folder. Keep the files in that folder together.
 
-* Customizable Typing Speed: Simulate typing with adjustable speed settings.
-* User-Friendly Setup: Quick and easy to configure and use.
-* Versatile Text Input: Supports the automated typing of any text string.
+A single-file `AutoTypeExpress-<version>-win64-portable.exe` is also published. It is convenient
+but starts more slowly and is more likely to be flagged by antivirus heuristics, because it
+unpacks itself into a temporary folder every time it starts.
 
-<h2>🛠️ Installation Steps:</h2>
+> **Windows SmartScreen or antivirus warnings.** Unless a release says it is code-signed, the
+> executables are **not signed**, and Windows may show *"Windows protected your PC"* or your
+> antivirus may warn about a new, unsigned file. Only run files downloaded from this repository's
+> Releases page, check the SHA-256 checksum, and read
+> [Antivirus and code signing](docs/ANTIVIRUS-AND-SIGNING.md) for what to do.
 
-<p>1. Clone the repository</p>
+**Requirements:** 64-bit Windows 10 or Windows 11. About 60 MB of disk space.
 
+### Verify your download
+
+Each release includes `SHA256SUMS.txt` and a GitHub build-provenance attestation.
+
+```powershell
+Get-FileHash .\AutoTypeExpress-2.0.0-win64.zip -Algorithm SHA256
 ```
-git clone https://github.com/yourusername/auto-typing-with-speed.git
 
-cd auto-typing-with-speed
+Compare the result with the line for that file in `SHA256SUMS.txt`. With the
+[GitHub CLI](https://cli.github.com/) you can also confirm the file was built by this repository's
+release workflow:
+
+```powershell
+gh attestation verify .\AutoTypeExpress-2.0.0-win64.zip --repo pnilaveni/auto_typing_with_speed
 ```
 
-<p>2. Use the package manager pip pyautogui.</p>
+## How to use
 
+1. Paste or type your text into the editor (or click the folder icon to open a text file).
+2. Choose a preset, or set the **typing delay**, **start delay** and **repeat count**.
+3. Click **Start typing** (or press `Ctrl+Enter`).
+4. During the countdown, click into the window where the text should go.
+5. Watch the progress bar. Use **Pause/Resume**, **Stop**, or the global hotkeys at any time.
+
+After a pause, typing resumes following a short countdown (3 seconds by default) so you can click
+back into the destination window.
+
+| Setting | What it does |
+| --- | --- |
+| Typing delay | Time between keystrokes, 1–5000 ms. The hint shows the approximate words per minute. |
+| Start delay | Countdown before typing starts, 0–120 s. |
+| Repeat count | Types the text this many times (1–10,000). |
+| Speed variation | Randomly varies each delay by up to this percentage. |
+| Press Enter between repeats | Adds a line break between repetitions. |
+| Skip indentation after new lines | For code editors that auto-indent, to avoid doubled indentation. |
+| Pause if the destination window changes | Recommended. Pauses instead of typing into another window. |
+| Minimise this window when typing starts | Hands focus back to the previous window when you start. |
+| Remember text between sessions | Saves your text unencrypted in the settings file. Off by default. |
+| Emergency stop / Pause hotkeys | Choose from a few combinations that rarely conflict with other apps. |
+
+Settings are stored in `%APPDATA%\AutoType Express\settings.json`; logs are in the `logs` folder
+next to it. Use **ⓘ → Open settings folder** to find them.
+
+## Troubleshooting
+
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for: nothing gets typed, text goes into
+an administrator window, characters missing or out of order in some apps, hotkeys not working,
+doubled indentation in code editors, and antivirus or SmartScreen warnings.
+
+## Run from source
+
+Requires Python 3.12 or newer on Windows.
+
+```powershell
+git clone https://github.com/pnilaveni/auto_typing_with_speed.git
+cd auto_typing_with_speed
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --require-hashes -r requirements/runtime.txt
+$env:PYTHONPATH = "src"
+python -m autotype_express
 ```
-pip install pyautogui
-```
 
-<h2>How to use in local System</h2>
+`requirements/runtime.txt` is generated for Windows with Python 3.14. On other Python versions,
+use `python -m pip install "PySide6-Essentials>=6.8,<7"` instead.
 
-<p>1. Install Python</p>
+To build the Windows executable yourself, see [docs/BUILDING.md](docs/BUILDING.md).
 
-```
-https://www.python.org/downloads/release/python-3125/
-```
+## Demo video or GIF
 
-<p>2. Git Checkout/Git Download/Manual Copy Paste</p>
+Instructions for recording a short demo (for example with ScreenToGif or the Xbox Game Bar) are in
+[docs/DEMO.md](docs/DEMO.md).
 
-<p>3. pip install and then and then run</p>
+## Contributing
 
-```
-pip install pyautogui
+Bug reports, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
-python <file_name>
-```
+## Responsible use
 
-<h2>🍰 Contribution Guidelines:</h2>
+AutoType Express types only what you put in the editor, into the window you choose. Do not use it
+where automated input is prohibited, for example in online exams, games with anti-cheat rules,
+or services whose terms forbid automation.
 
-We welcome contributions! Please fork the repository, create a feature branch, and submit a pull request. Ensure code quality by following PEP 8 standards. Include tests for any new features or bug fixes. All contributions must align with the GPL license.
-  
-  
-<h2>💻 Built with</h2>
+## License
 
-Technologies used in the project:
+AutoType Express is free software, licensed under the
+[GNU General Public License v3.0](LICENSE). The Windows builds include Qt for Python (PySide6),
+licensed under the LGPL-3.0; see `THIRD-PARTY-NOTICES.txt` in the download.
 
-*   python
-*   css
-  
-
-<h2>🛡️ License:</h2>
-
-This project is licensed under GNU General Public License v3.0 (GPL-3.0).
-
-
-
-
+Changes in each version are listed in the [changelog](CHANGELOG.md).
