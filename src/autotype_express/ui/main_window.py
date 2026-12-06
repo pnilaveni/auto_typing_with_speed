@@ -934,9 +934,18 @@ class MainWindow(QMainWindow):
                         queues[name].pop(0)
             self._hotkeys_available = any(self._active_hotkeys.values())
             if unavailable:
-                problems = "; ".join(f"{k}: {v}" for k, v in unavailable.items())
+                problems = "; ".join(f"{display_hotkey(k)}: {v}" for k, v in unavailable.items())
                 log.info("Hotkeys unavailable: %s", problems)
-                self.statusBar().showMessage(f"Hotkey unavailable - {problems}", 15000)
+                labels = {"stop": "Emergency stop", "pause": "Pause/Resume"}
+                using = ", ".join(
+                    f"{labels[name]} uses {display_hotkey(combo)}"
+                    for name, combo in self._active_hotkeys.items()
+                    if combo and combo != actions[name][0]
+                )
+                self.statusBar().showMessage(
+                    f"Hotkey unavailable - {problems}" + (f". {using} instead." if using else ""),
+                    15000,
+                )
         except Exception:
             log.exception("Could not register global hotkeys")
         self._update_hotkey_label()

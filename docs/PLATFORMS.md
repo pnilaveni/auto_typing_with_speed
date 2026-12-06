@@ -69,6 +69,17 @@ for this before every keystroke; if it is on, typing stops with an explanation i
 sending keystrokes that would be lost. Close the password prompt or turn off Secure Keyboard
 Entry, then start again. This protection is intentional and is not bypassed.
 
+### Good to know
+
+* **Switching windows while typing:** the app checks the front window before every keystroke
+  and pauses when it changes. macOS delivers keystrokes asynchronously, so one keystroke that
+  was already sent when you switched can still arrive in the newly active window. Nothing
+  after it is sent until you resume.
+* **Speed:** while typing, the app asks macOS for precise timers (a user-initiated activity
+  and a user-interactive typing thread) so App Nap does not slow it down. On the virtual Macs
+  used for automated testing, macOS still slept about twice as long as requested, so at very
+  short delays (under about 50 ms) typing can be slower than the delay shown.
+
 ### Signing and notarization (maintainers)
 
 The release workflow signs and notarizes the app only when these are configured in the

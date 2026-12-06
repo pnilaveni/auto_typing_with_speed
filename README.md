@@ -59,6 +59,12 @@ shared.
   <img src="docs/images/paused-dark.png" width="49%" alt="Paused because the destination window changed">
 </p>
 
+<p align="center">
+  <img src="docs/images/macos.png" width="49%" alt="AutoType Express on macOS">
+  <img src="docs/images/linux.png" width="49%" alt="AutoType Express on Linux (X11)">
+  <br><sub>macOS (Apple silicon) and Linux X11, captured by CI from the 2.1.0 packages.</sub>
+</p>
+
 ## Download and install
 
 **Latest version: 2.1.0 for Windows, macOS and Linux** ([release notes](https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.1.0))
