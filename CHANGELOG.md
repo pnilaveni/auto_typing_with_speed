@@ -23,7 +23,11 @@ A complete rebuild of the application as **AutoType Express**.
 - Optional speed variation, Enter between repeats, skip auto-indentation, minimise on start.
 - Automatic pause when the destination window changes; the app never types into itself and waits
   while `Ctrl`, `Alt` or `Win` are held down.
-- Single-instance protection and a log file in `%APPDATA%\AutoType Express\logs`.
+- Single-instance protection (starting it again brings the open window to the front) and a log
+  file in `%APPDATA%\AutoType Express\logs`.
+- A reminder under the typing delay below 50 ms, because some apps (such as Windows 11 Notepad)
+  lose characters at high speed; measured limits are in the troubleshooting guide.
+- The window title bar follows the selected light or dark theme.
 - Windows builds with version information, icon, publisher metadata, SHA-256 checksums and
   GitHub build-provenance attestations, produced by GitHub Actions.
 - Automated tests, linting, type checking and security scanning in CI.

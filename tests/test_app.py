@@ -41,3 +41,20 @@ def test_metadata_is_consistent() -> None:
     assert _meta.APP_NAME == "AutoType Express"
     parts = _meta.__version__.split(".")
     assert len(parts) == 3 and all(p.isdigit() for p in parts)
+
+
+def test_second_instance_activates_the_first(qapp, monkeypatch, isolated_config: Path) -> None:  # type: ignore[no-untyped-def]
+    from PySide6.QtCore import QLockFile
+
+    from autotype_express import settings
+
+    settings.config_dir().mkdir(parents=True, exist_ok=True)
+    holder = QLockFile(str(settings.config_dir() / "instance.lock"))
+    assert holder.tryLock(100)
+    calls: list[bool] = []
+    monkeypatch.setattr(app, "_activate_running_instance", lambda: calls.append(True) or True)
+    try:
+        assert app.main([]) == 0
+    finally:
+        holder.unlock()
+    assert calls == [True]

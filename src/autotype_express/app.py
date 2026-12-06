@@ -84,6 +84,19 @@ def _set_windows_app_id() -> None:
             pass
 
 
+def _activate_running_instance() -> bool:
+    """Bring the already-running window forward. Returns False if that was not possible."""
+    if sys.platform != "win32":
+        return False
+    try:
+        from autotype_express.platform import win32
+
+        return win32.activate_existing_window(APP_NAME, sys.executable)
+    except OSError:
+        log.exception("Could not activate the running instance")
+        return False
+
+
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="AutoTypeExpress", description=APP_NAME)
     parser.add_argument("--version", action="store_true", help="print the version and exit")
@@ -192,7 +205,8 @@ def main(argv: list[str] | None = None) -> int:
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
-    app = QApplication(sys.argv[:1])
+    existing = QApplication.instance()
+    app = existing if isinstance(existing, QApplication) else QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(__version__)
@@ -202,7 +216,12 @@ def main(argv: list[str] | None = None) -> int:
     lock = QLockFile(str(settings.config_dir() / "instance.lock"))
     lock.setStaleLockTime(0)
     if not lock.tryLock(100):
-        QMessageBox.information(None, APP_NAME, f"{APP_NAME} is already running.")
+        log.info("Another instance is running")
+        if _activate_running_instance():
+            return 0
+        box = QMessageBox(QMessageBox.Icon.Information, APP_NAME, f"{APP_NAME} is already running.")
+        box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        box.exec()
         return 0
 
     window = MainWindow(settings.load())

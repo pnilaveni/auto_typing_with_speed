@@ -94,3 +94,11 @@ def test_global_hotkeys_register_and_release(win32) -> None:  # type: ignore[no-
         assert again.failed == {}
     finally:
         again.stop()
+
+
+def test_activate_existing_window_ignores_unrelated_windows(win32) -> None:  # type: ignore[no-untyped-def]
+    # No window has this title, and our own windows are always skipped.
+    assert (
+        win32.activate_existing_window("AutoType Express test: no such window", sys.executable)
+        is False
+    )
