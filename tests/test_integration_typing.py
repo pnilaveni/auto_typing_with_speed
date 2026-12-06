@@ -113,6 +113,18 @@ def _x11_wrapper(toplevel: Any) -> int:
         d.close()
 
 
+def _x11_set_pid(toplevel: Any) -> None:
+    from Xlib import Xatom, display  # type: ignore[import-untyped]
+
+    d = display.Display()
+    try:
+        window = d.create_resource_object("window", _x11_wrapper(toplevel))
+        window.change_property(d.intern_atom("_NET_WM_PID"), Xatom.CARDINAL, 32, [os.getpid()])
+        d.sync()
+    finally:
+        d.close()
+
+
 def _x11_request_activation(toplevel: Any) -> None:
     """Ask the window manager to activate a window (EWMH _NET_ACTIVE_WINDOW, as a pager does)."""
     from Xlib import X, display  # type: ignore[import-untyped]
@@ -217,10 +229,37 @@ def _press_hotkey(combo: str) -> None:
         ):
             if mods & bit:
                 flags |= flag
-        for down in (True, False):
-            event = Quartz.CGEventCreateKeyboardEvent(None, code, down)
-            Quartz.CGEventSetFlags(event, flags)
+        # Like a physical keyboard: modifier keys down, the key, then modifiers up, each event
+        # carrying the modifier state from the HID system event source.
+        source = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
+        mod_keys = [
+            (key, flag)
+            for bit, key, flag in (
+                (0x1000, 0x3B, Quartz.kCGEventFlagMaskControl),
+                (0x0800, 0x3A, Quartz.kCGEventFlagMaskAlternate),
+                (0x0200, 0x38, Quartz.kCGEventFlagMaskShift),
+                (0x0100, 0x37, Quartz.kCGEventFlagMaskCommand),
+            )
+            if mods & bit
+        ]
+
+        def post(keycode: int, down: bool, state: int, kind: int | None = None) -> None:
+            event = Quartz.CGEventCreateKeyboardEvent(source, keycode, down)
+            if kind is not None:
+                Quartz.CGEventSetType(event, kind)
+            Quartz.CGEventSetFlags(event, state)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+            time.sleep(0.01)
+
+        state = 0
+        for key, flag in mod_keys:
+            state |= flag
+            post(key, True, state, Quartz.kCGEventFlagsChanged)
+        post(code, True, flags)
+        post(code, False, flags)
+        for key, flag in reversed(mod_keys):
+            state &= ~flag
+            post(key, False, state, Quartz.kCGEventFlagsChanged)
     else:
         from Xlib import XK, X, display  # type: ignore[import-untyped]
         from Xlib.ext import xtest  # type: ignore[import-untyped]
@@ -285,6 +324,11 @@ class Desktop:
         self.tracker = platform.default_focus_tracker()
         self.main_handle: int | None = None
         self.root.update()
+        if platform.session_type() == platform.X11:
+            # Tk does not set _NET_WM_PID (Qt, which the app uses, does). Without it the focus
+            # tracker cannot tell that these windows belong to this process.
+            _x11_set_pid(self.root)
+            _x11_set_pid(self.decoy)
 
     def typed(self) -> str:
         return str(self.widget.get("1.0", "end-1c"))
@@ -393,16 +437,19 @@ def _run(
     session.start()
     deadline = time.monotonic() + timeout
     unexpected_pause = False
-    while not rec.done.is_set() and time.monotonic() < deadline:
-        if on_tick is not None:
-            on_tick(session, rec)
-        if rec.paused.is_set() and not allow_pause:
-            unexpected_pause = True
-            session.stop()
-        desktop.root.update()
-        time.sleep(0.005)
-    session.stop()
-    session.join(5)
+    try:
+        while not rec.done.is_set() and time.monotonic() < deadline:
+            if on_tick is not None:
+                on_tick(session, rec)
+            if rec.paused.is_set() and not allow_pause:
+                unexpected_pause = True
+                session.stop()
+            desktop.root.update()
+            time.sleep(0.005)
+    finally:
+        # Also when an assertion fails above: a running session would block the next test.
+        session.stop()
+        session.join(5)
     _settle(desktop.root)
     if unexpected_pause:
         _skip_or_fail("focus moved away from the test window during the run")
@@ -655,6 +702,46 @@ def test_focus_change_pauses_and_nothing_reaches_the_other_window(
     assert desktop.decoy_typed() == ""
     assert rec.result is not None and rec.result[0] is Outcome.COMPLETED, rec.result
     assert desktop.typed() == sample
+
+
+@pytest.mark.parametrize(
+    "combo",
+    [settings.PAUSE_HOTKEYS[0], settings.STOP_HOTKEYS[0], settings.STOP_HOTKEYS[1]],
+)
+def test_global_hotkey_reaches_the_qt_app(backend, combo: str, record_property) -> None:  # type: ignore[no-untyped-def]
+    """The default hotkeys, registered inside a real Qt event loop (as in the app, in a separate
+    process), fire when the key combination is pressed at the OS input level."""
+    import json
+    import subprocess  # nosec B404 - runs this test suite's own helper
+    from pathlib import Path
+
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(Path("src").resolve()), "."])}
+    env.pop("QT_QPA_PLATFORM", None)  # the native window system, not the offscreen plugin
+    probe = Path(__file__).with_name("hotkey_probe.py")
+    proc = subprocess.Popen(  # nosec B603
+        [sys.executable, str(probe), "20", combo],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env=env,
+    )
+    try:
+        assert proc.stdout is not None
+        line = proc.stdout.readline()
+        while line and not line.startswith("READY"):
+            line = proc.stdout.readline()
+        assert line.startswith("READY"), "the probe did not start"
+        failed = json.loads(line.split(" ", 1)[1])
+        record_property("registration_failed", repr(failed))
+        if combo in failed:
+            pytest.fail(f"{combo} could not be registered: {failed[combo]}")
+        time.sleep(1.0)
+        _press_hotkey(combo)
+        line = proc.stdout.readline()
+        assert line.strip() == f"HOTKEY {combo}", f"hotkey not received: {line!r}"
+    finally:
+        proc.kill()
+        proc.wait(5)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows ABI check")

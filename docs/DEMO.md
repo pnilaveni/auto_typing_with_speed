@@ -8,7 +8,7 @@ A short demo (15–30 seconds) at the top of the README helps people understand 
    and an emoji).
 2. Choose the **Natural** preset and a 3-second start delay.
 3. Click **Start typing**, then click into Notepad during the countdown.
-4. Let a line or two appear, press the pause hotkey (`Ctrl+Alt+F11`), then resume.
+4. Let a line or two appear, press the pause hotkey (`Ctrl+Alt+F11`; `Ctrl+Shift+F11` on Linux), then resume.
 5. Let it finish and show the **Completed** status.
 
 Use a clean desktop, hide personal information (browser tabs, notifications, file names) and turn

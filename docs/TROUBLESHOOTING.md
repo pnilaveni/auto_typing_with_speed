@@ -4,7 +4,7 @@
 
 - Click **Start typing**, then click into the destination window **before the countdown ends**.
   If AutoType Express itself is still the active window when typing starts, it pauses and says so;
-  click into the destination window and press the pause/resume hotkey (default `Ctrl+Alt+F11`).
+  click into the destination window and press the pause/resume hotkey (default `Ctrl+Alt+F11`, `Ctrl+Shift+F11` on Linux).
 - Make sure the destination has a text cursor (click inside the text field).
 - The status shows **Paused** if you switched windows during typing. Click back into the
   destination window and press **Resume** or the pause/resume hotkey.

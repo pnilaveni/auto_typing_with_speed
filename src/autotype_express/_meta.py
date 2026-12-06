@@ -1,6 +1,6 @@
 """Single source of truth for product metadata (used by the app, packaging and docs)."""
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 APP_NAME = "AutoType Express"
 APP_ID = "AutoTypeExpress"  # used for the settings folder and Windows AppUserModelID
