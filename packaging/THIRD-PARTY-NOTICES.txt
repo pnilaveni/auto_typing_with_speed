@@ -1,0 +1,29 @@
+AutoType Express - third-party software notices
+================================================
+
+AutoType Express is free software licensed under the GNU General Public License v3.0
+(see LICENSE.txt). Source code: https://github.com/pnilaveni/auto_typing_with_speed
+
+This distribution bundles the following third-party components:
+
+1. Qt 6 and Qt for Python (PySide6 / Shiboken6)
+   Copyright (C) The Qt Company Ltd. and other contributors.
+   Licensed under the GNU Lesser General Public License v3.0 (LGPL-3.0).
+   The Qt libraries are shipped as separate, unmodified DLL files in this folder and may be
+   replaced with compatible versions. Source code: https://code.qt.io/ and
+   https://download.qt.io/official_releases/QtForPython/
+   License text: https://www.gnu.org/licenses/lgpl-3.0.html
+
+2. Python runtime (python3*.dll and standard library)
+   Copyright (C) Python Software Foundation.
+   Licensed under the Python Software Foundation License Version 2.
+   https://docs.python.org/3/license.html
+
+3. PyInstaller bootloader
+   Copyright (C) PyInstaller Development Team.
+   Licensed under the GNU General Public License v2 or later with a special exception that
+   allows it to be used to build and distribute applications under any license.
+   https://github.com/pyinstaller/pyinstaller/blob/develop/COPYING.txt
+
+4. Microsoft Visual C++ runtime libraries (vcruntime140*.dll, msvcp140*.dll, if present)
+   Redistributed under the Microsoft Visual Studio redistribution terms.

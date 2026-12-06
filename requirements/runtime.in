@@ -1,0 +1,2 @@
+# Runtime dependencies of AutoType Express.
+PySide6-Essentials==6.12.1

@@ -1,0 +1,71 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [2.0.0] - 2026-12-06
+
+A complete rebuild of the application as **AutoType Express**.
+
+### Added
+
+- **Dummy text** button that fills the editor with a complete five-section sample (the standard
+  Lorem Ipsum passage, Cicero's *de Finibus* 1.10.32 and 1.10.33 and H. Rackham's 1914
+  translations), loaded from a bundled UTF-8 resource shared by all platforms. Undo with
+  `Ctrl+Z`; disabled while typing.
+- Modern Qt (PySide6) interface with light, dark and system themes, high-DPI support and a
+  resizable layout.
+- Text editor with live character, word and line counts; paste, clear and open text files
+  (UTF-8, UTF-16 and Windows-1252).
+- Pause/Resume and Reset, a progress bar and clear status messages.
+- Global hotkeys for emergency stop (default `Ctrl+Alt+Esc`) and pause/resume
+  (default `Ctrl+Alt+F11`), plus `Esc` and `Ctrl+Enter` inside the app.
+- Built-in and user-defined presets; settings saved automatically.
+- Optional speed variation, Enter between repeats, skip auto-indentation, minimise on start.
+- Automatic pause when the destination window changes; the app never types into itself and waits
+  while `Ctrl`, `Alt` or `Win` are held down.
+- Single-instance protection (starting it again brings the open window to the front) and a log
+  file in `%APPDATA%\AutoType Express\logs`.
+- A reminder under the typing delay below 50 ms, because some apps (such as Windows 11 Notepad)
+  lose characters at high speed; measured limits are in the troubleshooting guide.
+- The window title bar follows the selected light or dark theme.
+- Windows builds with version information, icon, publisher metadata, SHA-256 checksums and
+  GitHub build-provenance attestations, produced by GitHub Actions.
+- Automated tests, linting, type checking and security scanning in CI.
+
+### Changed
+
+- Keystrokes are sent with the Win32 `SendInput` API in Unicode mode instead of PyAutoGUI, so
+  any character can be typed regardless of keyboard layout.
+- The release is a one-folder ZIP by default (no self-extraction at start-up). No UPX
+  compression is used.
+- Dependencies are pinned with hashes, and rebuilding the same commit in the same environment
+  gives byte-identical files.
+- The executable is no longer stored in the Git repository; download it from Releases.
+
+### Fixed
+
+- The window no longer freezes during the start delay.
+- Widgets are no longer updated from the typing thread (which could crash or hang the app).
+- Invalid delay, speed or repeat values no longer crash the app; they are validated with clear
+  messages.
+- Accented letters, non-Latin scripts and emoji are typed instead of being dropped.
+- The extra line break that was typed at the end of every repetition is gone.
+- Stop now takes effect within about 50 ms, including during the start delay.
+- Starting while a session was running could start a second, overlapping session.
+- Unexpected errors are logged and reported instead of silently ending the app.
+
+### Removed
+
+- The PyAutoGUI dependency and the stored `auto_typing_with_speed.exe`.
+
+## [1.0.0] - 2024-08-09
+
+- Initial Tkinter version with typing speed, start delay and loop count.
+
+[Unreleased]: https://github.com/pnilaveni/auto_typing_with_speed/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.0.0
+[1.0.0]: https://github.com/pnilaveni/auto_typing_with_speed/tree/d0037cfc02cd92dcb6fa65c1a91a196a3e696b87

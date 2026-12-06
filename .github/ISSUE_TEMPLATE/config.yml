@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/pnilaveni/auto_typing_with_speed/security/advisories/new
+    about: Report security problems privately.
+  - name: Troubleshooting guide
+    url: https://github.com/pnilaveni/auto_typing_with_speed/blob/main/docs/TROUBLESHOOTING.md
+    about: Answers to common problems.
