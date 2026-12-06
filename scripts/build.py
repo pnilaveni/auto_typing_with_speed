@@ -136,6 +136,7 @@ def add_docs(folder: Path) -> None:
         f"Documentation, source code and support: {_meta.REPO_URL}\r\n"
         f"Verify downloads with the SHA256SUMS.txt file published with each release.\r\n",
         encoding="utf-8",
+        newline="",  # the text already uses CRLF; don't translate it again
     )
 
 
@@ -190,7 +191,8 @@ def package(epoch: int) -> list[Path]:
     sums = DIST / "SHA256SUMS.txt"
     lines = [f"{sha256(p)}  {p.name}" for p in artifacts]
     lines.append(f"{sha256(exe)}  {NAME}/{exe.name}")
-    sums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # LF line endings so `sha256sum -c` works on Linux/macOS as well as on Windows.
+    sums.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     log(sums.read_text(encoding="utf-8"))
     return artifacts
 
