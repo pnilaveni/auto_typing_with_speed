@@ -4,7 +4,8 @@
 </h1>
 
 <p align="center">
-  Type any text into any Windows application at a speed you control.<br>
+  Type any text into any application at a speed you control.<br>
+  Windows · macOS · Linux (X11)<br>
   Unicode-aware · pause, resume and emergency stop · light and dark themes · no admin rights
 </p>
 
@@ -12,7 +13,7 @@
   <a href="https://github.com/pnilaveni/auto_typing_with_speed/actions/workflows/ci.yml"><img src="https://github.com/pnilaveni/auto_typing_with_speed/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="https://github.com/pnilaveni/auto_typing_with_speed/releases/latest"><img src="https://img.shields.io/github/v/release/pnilaveni/auto_typing_with_speed?display_name=tag&sort=semver" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6" alt="Platform: Windows 10 and 11">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20X11-0078D6" alt="Platforms: Windows, macOS, Linux (X11)">
 </p>
 
 <p align="center">
@@ -37,7 +38,8 @@ shared.
 - **Safe by default**
   - pauses automatically if you switch to another window, so text never lands in the wrong place;
   - never types into its own window;
-  - waits while you hold `Ctrl`, `Alt` or `Win`, so keystrokes cannot turn into shortcuts;
+  - waits while you hold `Ctrl`, `Alt`, `Win` or `Command`, so keystrokes cannot turn into
+    shortcuts;
   - only one typing session can run at a time.
 - **Full Unicode**: accented letters, any script (Chinese, Arabic, Hindi, …), emoji, symbols and
   punctuation are typed independently of your keyboard layout. Line breaks become `Enter` and
@@ -72,6 +74,18 @@ unpacks itself into a temporary folder every time it starts.
 > [Antivirus and code signing](docs/ANTIVIRUS-AND-SIGNING.md) for what to do.
 
 **Requirements:** 64-bit Windows 10 or Windows 11. About 60 MB of disk space.
+
+### macOS and Linux
+
+* **macOS 13 or newer:** download `AutoTypeExpress-<version>-macos-arm64.dmg` (Apple silicon)
+  or `-macos-x86_64.dmg` (Intel), drag the app to Applications, and allow it under
+  **System Settings > Privacy & Security > Accessibility**. Unless the release notes say the app
+  is notarized, macOS blocks the first launch; use **Open Anyway** in Privacy & Security.
+* **Linux (x86-64, X11 session):** download the `.AppImage` (`chmod +x`, then run it) or the
+  portable `.tar.gz`. **Wayland sessions are not supported:** Wayland does not let apps send
+  keystrokes to other windows. Choose an X11 session such as "Ubuntu on Xorg" at login.
+
+Details, permissions and limitations: [docs/PLATFORMS.md](docs/PLATFORMS.md).
 
 ### Verify your download
 
@@ -124,7 +138,7 @@ doubled indentation in code editors, and antivirus or SmartScreen warnings.
 
 ## Run from source
 
-Requires Python 3.12 or newer on Windows.
+Requires Python 3.12 or newer on Windows, macOS or Linux.
 
 ```powershell
 git clone https://github.com/pnilaveni/auto_typing_with_speed.git
@@ -136,10 +150,11 @@ $env:PYTHONPATH = "src"
 python -m autotype_express
 ```
 
-`requirements/runtime.txt` is generated for Windows with Python 3.14. On other Python versions,
-use `python -m pip install "PySide6-Essentials>=6.8,<7"` instead.
+On macOS and Linux use `python3 -m venv .venv`, `source .venv/bin/activate` and
+`export PYTHONPATH=src`. `requirements/runtime.txt` covers all three platforms for Python 3.14.
+On other Python versions, use `python -m pip install -e .` instead.
 
-To build the Windows executable yourself, see [docs/BUILDING.md](docs/BUILDING.md).
+To build the executables yourself, see [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Demo video or GIF
 
