@@ -578,6 +578,11 @@ def test_typing_speed_follows_the_delay(backend, desktop, record_property) -> No
         for _ in range(10):
             time.sleep(0.025)
         timings["sleep_25ms_actual_ms"] = (time.perf_counter() - t) / 10 * 1000
+        with platform.timing_activity():  # what a typing session holds
+            t = time.perf_counter()
+            for _ in range(10):
+                time.sleep(0.025)
+            timings["sleep_25ms_in_session_ms"] = (time.perf_counter() - t) / 10 * 1000
         t = time.perf_counter()
         for _ in range(10):
             backend.send(KeyAction(ActionKind.CHAR, "x"))

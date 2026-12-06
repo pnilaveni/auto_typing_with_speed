@@ -99,10 +99,29 @@ def user_initiated_activity(reason: str) -> Iterator[None]:
     token = info.beginActivityWithOptions_reason_(
         NSActivityUserInitiated | NSActivityLatencyCritical, reason
     )
+    _set_thread_user_interactive()
     try:
         yield
     finally:
         info.endActivity_(token)
+
+
+_QOS_CLASS_USER_INTERACTIVE = 0x21
+
+
+def _set_thread_user_interactive() -> None:
+    """Give the calling (typing) thread the user-interactive QoS class, for which macOS does not
+    coalesce timers; otherwise a 25 ms sleep can take 50 ms or more."""
+    try:
+        libc = ctypes.CDLL(ctypes.util.find_library("System") or "libSystem.B.dylib")
+        set_qos = libc.pthread_set_qos_class_self_np
+        set_qos.argtypes = (ctypes.c_uint, ctypes.c_int)
+        set_qos.restype = ctypes.c_int
+        status = set_qos(_QOS_CLASS_USER_INTERACTIVE, 0)
+        if status:
+            log.debug("pthread_set_qos_class_self_np failed: %s", status)
+    except (OSError, AttributeError):
+        log.debug("Could not set the thread QoS class", exc_info=True)
 
 
 # ------------------------------------------------------------------------------- keyboard
