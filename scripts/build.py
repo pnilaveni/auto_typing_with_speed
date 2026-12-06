@@ -6,7 +6,8 @@ Usage:
 
 Reproducibility: dependencies are pinned with hashes in requirements/*.txt, PYTHONHASHSEED is
 fixed and the ZIP uses sorted entries with timestamps from SOURCE_DATE_EPOCH (defaults to the
-last git commit time).
+last git commit time). Rebuilding the same commit in the same environment gives byte-identical
+output; other commits or Python installations give different bytes (see docs/BUILDING.md).
 """
 
 from __future__ import annotations

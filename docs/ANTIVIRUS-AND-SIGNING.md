@@ -35,7 +35,8 @@ The executable itself requested no administrator rights (`asInvoker`) and was no
 - **Windows version resource** (product name, version, publisher, copyright, description) and an
   application icon.
 - **Built only by GitHub Actions** from tagged source, with hash-pinned dependencies, a
-  reproducible build (two clean builds produce byte-identical files), SHA-256 checksums and a
+  repeatable build (rebuilding the same commit in the same environment gives byte-identical
+  files; see [BUILDING.md](BUILDING.md#reproducibility) for the limits), SHA-256 checksums and a
   signed [build-provenance attestation](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds).
 - **Defender scan in CI**: every build is scanned with Microsoft Defender on the GitHub runner
   (report only; nothing is excluded or suppressed).

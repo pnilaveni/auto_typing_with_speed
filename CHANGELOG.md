@@ -34,7 +34,8 @@ A complete rebuild of the application as **AutoType Express**.
   any character can be typed regardless of keyboard layout.
 - The release is a one-folder ZIP by default (no self-extraction at start-up). No UPX
   compression is used.
-- Dependencies are pinned with hashes and the build is reproducible.
+- Dependencies are pinned with hashes, and rebuilding the same commit in the same environment
+  gives byte-identical files.
 - The executable is no longer stored in the Git repository; download it from Releases.
 
 ### Fixed
