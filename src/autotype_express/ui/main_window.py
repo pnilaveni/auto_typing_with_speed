@@ -878,6 +878,8 @@ class MainWindow(QMainWindow):
         self.start_button.setEnabled(bool(self.editor.toPlainText().strip()))
         self.pause_button.setEnabled(False)
         self.pause_button.setText("Pause")
+        # The theme refresh redraws icons from this property, so keep it in step with the icon.
+        self.pause_button.setProperty("iconName", "pause")
         self.pause_button.setIcon(icons.icon("pause", self._palette.text, self._palette.text_muted))
         self.stop_button.setEnabled(False)
         self.editor.setReadOnly(False)
