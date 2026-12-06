@@ -74,7 +74,10 @@ Entry, then start again. This protection is intentional and is not bypassed.
 * **Switching windows while typing:** the app checks the front window before every keystroke
   and pauses when it changes. macOS delivers keystrokes asynchronously, so one keystroke that
   was already sent when you switched can still arrive in the newly active window. Nothing
-  after it is sent until you resume.
+  after it is sent until you resume. (Sending keystrokes to the destination app's process
+  instead of the system input stream, `CGEventPostToPid`, would prevent this between different
+  apps. It changes how every keystroke is delivered, so it is planned only after testing with
+  real apps on physical Macs.)
 * **Speed:** while typing, the app asks macOS for precise timers (a user-initiated activity
   and a user-interactive typing thread) so App Nap does not slow it down. On the virtual Macs
   used for automated testing, macOS still slept about twice as long as requested, so at very

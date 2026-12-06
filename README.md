@@ -4,6 +4,7 @@
 </h1>
 
 <p align="center">
+  <b>Smart Typing Automation</b> · <i>Less Typing. More Productivity.</i><br>
   Type any text into any application at a speed you control.<br>
   Windows · macOS · Linux (X11)<br>
   Unicode-aware · pause, resume and emergency stop · light and dark themes · no admin rights
@@ -184,6 +185,33 @@ Settings are stored in `settings.json` (logs are in the `logs` folder next to it
 `%APPDATA%\AutoType Express` on Windows, `~/Library/Application Support/AutoType Express` on
 macOS and `~/.config/autotype-express` on Linux. Use **ⓘ → Open settings folder** to find them.
 
+## Testing and known limitations
+
+**How 2.1.0 was tested**
+
+| Where | What |
+| --- | --- |
+| Physical PC: Windows 11 | Hands-on testing of version 2.0.0: typing into Notepad and Excel, hotkeys, focus protection and the Dummy Text. The 2.1.0 build passed its self-test there. |
+| Virtual desktops in GitHub Actions: Windows Server 2025, macOS 15 (Apple silicon and Intel), Ubuntu with a bare X server and with a full XFCE desktop (x86-64 and ARM64) | Automated end-to-end tests with real OS keystrokes on every release build: Unicode and emoji, the complete Dummy Text, repeats, typing speed, pause/resume and emergency stop through the global hotkeys, the focus-change pause, and all packages started on each system. |
+| Physical Macs, physical Linux PCs, Raspberry Pi | **Not yet tested.** Automated tests on virtual machines are not the same as real hardware, real keyboards and third-party apps. |
+
+**Known limitations**
+
+* **Unsigned builds.** Windows may show a SmartScreen warning. The macOS app is not notarized,
+  so macOS blocks the first launch until you choose **Open Anyway**. Verify downloads with
+  `SHA256SUMS.txt` and the provenance attestation.
+* **Linux Wayland sessions are not supported.** Use an X11 session.
+* **macOS timing.** On the virtual Macs used for testing, macOS slept about twice as long as
+  requested, so typing with delays under about 50 ms ran slower than set. The text is still
+  typed exactly.
+* **macOS window switching.** When you switch windows during typing, one keystroke that was
+  already sent can still arrive in the new window. Nothing after it is typed until you resume.
+* **Secure input fields and elevated windows.** macOS blocks typing while a password field has
+  focus (Secure Input). Windows blocks typing into apps running as administrator unless
+  AutoType Express runs as administrator too.
+
+Details for each platform: [docs/PLATFORMS.md](docs/PLATFORMS.md).
+
 ## Troubleshooting
 
 See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for: nothing gets typed, text goes into
@@ -227,6 +255,12 @@ where automated input is prohibited, for example in online exams, games with ant
 or services whose terms forbid automation.
 
 ## License
+
+AutoType Express is published by [ClientsDemos](https://www.clientsdemos.com).
+
+Copyright © 2026 ClientsDemos, for the code and assets ClientsDemos created. Earlier code and
+assets remain copyright © 2024–2026 of their authors, the AutoType Express contributors (see the
+Git history and the GitHub contributors page).
 
 AutoType Express is free software, licensed under the
 [GNU General Public License v3.0](LICENSE). The builds for every platform include Qt for

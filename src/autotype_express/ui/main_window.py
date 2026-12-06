@@ -40,11 +40,11 @@ from PySide6.QtWidgets import (
 from autotype_express import engine, settings
 from autotype_express._meta import (
     APP_NAME,
-    COPYRIGHT,
-    LICENSE_NAME,
+    COPYRIGHT_OWNER,
     PUBLISHER,
     PUBLISHER_URL,
     REPO_URL,
+    TAGLINE,
     __version__,
 )
 from autotype_express.engine import Outcome, PauseReason, State, TypingSession
@@ -179,7 +179,11 @@ class MainWindow(QMainWindow):
         self.hotkey_label = QLabel()
         self.hotkey_label.setObjectName("hint")
         self.statusBar().addWidget(self.hotkey_label, 1)
-        self.statusBar().addPermanentWidget(_label(f"v{__version__}", "hint"))
+        self.footer_label = _label("", "hint")
+        self.footer_label.setTextFormat(Qt.TextFormat.RichText)
+        self.footer_label.setOpenExternalLinks(True)
+        self.footer_label.setToolTip(f"{COPYRIGHT_OWNER} · {PUBLISHER_URL}")
+        self.statusBar().addPermanentWidget(self.footer_label)
         self._update_hotkey_label()
 
         stop_action = QAction("Stop", self, shortcut=QKeySequence(Qt.Key.Key_Escape))
@@ -197,7 +201,7 @@ class MainWindow(QMainWindow):
         titles = QVBoxLayout()
         titles.setSpacing(0)
         titles.addWidget(_label(APP_NAME, "title"))
-        titles.addWidget(_label("Type text into any window at a controlled speed", "subtitle"))
+        titles.addWidget(_label(TAGLINE, "subtitle"))
         row.addLayout(titles)
         row.addStretch(1)
 
@@ -469,6 +473,14 @@ class MainWindow(QMainWindow):
         self.theme_button.setToolTip(f"Theme: {self.settings.theme.title()} (click to change)")
         self.menu_button.setIcon(icons.icon("info", p.text))
         self._restyle(self.status_pill)
+        self._update_footer(p.accent)
+
+    def _update_footer(self, link_color: str) -> None:
+        sep = "&nbsp;&nbsp;·&nbsp;&nbsp;"
+        self.footer_label.setText(
+            f"v{__version__}{sep}© 2026 <a href='{PUBLISHER_URL}' "
+            f"style='color:{link_color}; text-decoration:none;'>{PUBLISHER}</a>&nbsp;"
+        )
 
     def cycle_theme(self) -> None:
         order = settings.THEMES
@@ -992,17 +1004,9 @@ class MainWindow(QMainWindow):
 
     # ================================================================== misc
     def show_about(self) -> None:
-        QMessageBox.about(
-            self,
-            f"About {APP_NAME}",
-            f"<h3>{APP_NAME} {__version__}</h3>"
-            "<p>Types text into the active window at a controlled speed.</p>"
-            f"<p>Published by <a href='{PUBLISHER_URL}'>{PUBLISHER}</a><br>"
-            f"Source code: <a href='{REPO_URL}'>{REPO_URL}</a></p>"
-            f"<p>{COPYRIGHT}<br>{LICENSE_NAME}. This program comes with ABSOLUTELY NO "
-            "WARRANTY.</p>"
-            f"<p><small>Settings: {settings.settings_path()}</small></p>",
-        )
+        from autotype_express.ui.about import AboutDialog
+
+        AboutDialog(self, settings.settings_path()).exec()
 
     def _open_url(self, url: str) -> None:
         QDesktopServices.openUrl(QUrl(url))

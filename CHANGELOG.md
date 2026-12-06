@@ -12,6 +12,11 @@ macOS and Linux versions. Windows behaves as in 2.0.0.
 
 ### Added
 
+- Branding: the tagline "Smart Typing Automation", a new About dialog (logo, version,
+  publisher, copyright, clickable website, GitHub and GPL-3.0 links) and a small
+  "© 2026 ClientsDemos" footer. Publisher, product and copyright details in the Windows
+  version resource, the macOS app bundle and the Linux desktop entries.
+
 - macOS support (13 Ventura or newer, Apple silicon and Intel): typing with Quartz keyboard
   events, a guided Accessibility permission check, Secure Input detection, global hotkeys with
   Carbon `RegisterEventHotKey`, and focus tracking. Packaged as a DMG containing
