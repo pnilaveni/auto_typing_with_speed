@@ -28,9 +28,7 @@ STOP_HOTKEYS = ("Ctrl+Alt+Esc", "Ctrl+Shift+F12", "Pause", "F9")
 # applications, so Ctrl+Alt+F11 is not offered there.
 _CTRL_ALT_FN_RESERVED = sys.platform not in ("win32", "darwin")
 PAUSE_HOTKEYS = (
-    ("Ctrl+Shift+F11", "F8")
-    if _CTRL_ALT_FN_RESERVED
-    else ("Ctrl+Alt+F11", "Ctrl+Shift+F11", "F8")
+    ("Ctrl+Shift+F11", "F8") if _CTRL_ALT_FN_RESERVED else ("Ctrl+Alt+F11", "Ctrl+Shift+F11", "F8")
 )
 MAX_PRESETS = 50
 MAX_PRESET_NAME = 40

@@ -43,6 +43,8 @@ macOS and Linux versions. Windows behaves as in 2.0.0.
 - On Linux the default pause/resume hotkey is `Ctrl+Shift+F11`, and `Ctrl+Alt+F11` is not
   offered: X servers use `Ctrl+Alt+F1`-`F12` to switch to a text console, so it never reaches
   applications (found by the new end-to-end tests).
+- The typing delay now includes the time needed to check the destination window and send the
+  keystroke, so the configured speed is kept where those checks are slow (macOS).
 
 ## [2.0.0] - 2026-12-06
 

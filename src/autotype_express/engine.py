@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from autotype_express.platform import FocusTracker, InputBlockedError, KeyboardBackend
-from autotype_express.text import ENTER, PreparedText, prepare_text
+from autotype_express.text import ENTER, KeyAction, PreparedText, prepare_text
 
 log = logging.getLogger(__name__)
 
@@ -172,6 +172,7 @@ class TypingSession:
         self._target: int | None = None
         self._typed = 0
         self._last_progress = 0.0
+        self._interruptions = 0  # pauses and modifier waits, for keystroke pacing
         self.finished = threading.Event()
 
     # ------------------------------------------------------------------ public control
@@ -258,6 +259,7 @@ class TypingSession:
     def _paused_wait(self, reason: PauseReason, *, resume_countdown: bool = True) -> None:
         """Block while paused; on resume, run the resume countdown."""
         self._pause.set()
+        self._interruptions += 1
         self._set_state(State.PAUSED, reason)
         while self._pause.is_set():
             self._check_cancel()
@@ -293,6 +295,7 @@ class TypingSession:
                 self._set_state(State.TYPING)
         # Never type while Ctrl/Alt/Win are held: keys would trigger shortcuts instead.
         while self._backend.modifiers_held():
+            self._interruptions += 1
             self._check_cancel()
             self._sleep(0.02)
 
@@ -311,21 +314,30 @@ class TypingSession:
             base = max(0.001, base + self._rng.uniform(-spread, spread))
         return base
 
+    def _send_paced(self, action: KeyAction) -> None:
+        """Check, send one keystroke, then wait so that keystrokes are ``char_delay`` apart.
+
+        The time spent on the checks and on sending (the focus check is slow on some systems)
+        counts towards the delay instead of being added to it.
+        """
+        started = self._clock()
+        interruptions = self._interruptions
+        self._checkpoint()
+        if self._interruptions != interruptions:
+            started = self._clock()  # a pause or modifier wait is not part of the pacing
+        self._backend.send(action)
+        self._typed += 1
+        self._wait(self._char_delay() - (self._clock() - started))
+
     def _type_all(self) -> None:
         cfg = self.config
         actions = self.prepared.actions
         for repeat in range(1, cfg.repeat_count + 1):
             for action in actions:
-                self._checkpoint()
-                self._backend.send(action)
-                self._typed += 1
+                self._send_paced(action)
                 self._report_progress(repeat)
-                self._wait(self._char_delay())
             if cfg.newline_between_repeats and repeat < cfg.repeat_count:
-                self._checkpoint()
-                self._backend.send(ENTER)
-                self._typed += 1
-                self._wait(self._char_delay())
+                self._send_paced(ENTER)
             self._report_progress(repeat, force=True)
 
     def _run(self) -> None:
