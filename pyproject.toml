@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autotype-express"
+description = "AutoType Express - a Windows desktop tool that types text into any application at a controlled speed."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dynamic = ["version"]
+authors = [{ name = "AutoType Express contributors" }]
+keywords = ["auto typing", "typing automation", "keyboard automation", "windows", "pyside6", "text expander", "testing"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Utilities",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = ["PySide6-Essentials>=6.8,<7"]
+
+[project.urls]
+Homepage = "https://github.com/pnilaveni/auto_typing_with_speed"
+Issues = "https://github.com/pnilaveni/auto_typing_with_speed/issues"
+Changelog = "https://github.com/pnilaveni/auto_typing_with_speed/blob/main/CHANGELOG.md"
+
+[project.gui-scripts]
+autotype-express = "autotype_express.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "autotype_express._meta.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+autotype_express = ["assets/*.svg", "assets/*.ico", "assets/*.png"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "N", "C4", "PT", "PIE", "RET"]
+ignore = [
+    "N802",  # Qt overrides use camelCase (e.g. closeEvent)
+    "S603",  # subprocess calls in build scripts use fixed argument lists
+    "RUF001", "RUF002", "RUF003",  # intentional Unicode in UI strings/tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S108", "PT011", "PT018", "E402"]
+"scripts/**" = ["S607"]
+"scripts/release_notes.py" = ["E501"]  # Markdown table rows in the template
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+strict = true
+warn_unused_ignores = false
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["autotype_express.ui.*"]
+disallow_untyped_calls = false
+disallow_any_generics = false
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "build", "dist"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: sends real keystrokes on Windows; needs an interactive desktop (deselect with -m 'not integration')",
+]
+qt_api = "pyside6"

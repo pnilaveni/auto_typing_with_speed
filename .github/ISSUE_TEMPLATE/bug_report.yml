@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please do not include passwords or private text in this report.
+        For security problems, use private vulnerability reporting instead (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: AutoType Express version
+      description: Shown in the status bar, for example 2.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: How do you run it?
+      options:
+        - Release ZIP (one-folder)
+        - Portable single EXE
+        - From source
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Application you were typing into
+      placeholder: e.g. Notepad, Chrome (Google Docs), VS Code, Remote Desktop
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead? Include the settings you used (typing delay, repeat count, options).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Paste this text: ...
+        2. Set typing delay to ...
+        3. Click Start and ...
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: Relevant lines from %APPDATA%\AutoType Express\logs\autotype-express.log (it never contains your typed text)
+      render: text

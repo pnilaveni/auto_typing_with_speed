@@ -1,0 +1,40 @@
+name: Antivirus or SmartScreen warning
+description: A release was flagged, blocked or removed by security software
+labels: ["antivirus"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read docs/ANTIVIRUS-AND-SIGNING.md first. Only report files downloaded from this
+        repository's Releases page.
+  - type: input
+    id: file
+    attributes:
+      label: File name and version
+      placeholder: AutoTypeExpress-2.0.0-win64.zip
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 of the file
+      description: "Run: Get-FileHash <file> -Algorithm SHA256"
+    validations:
+      required: true
+  - type: input
+    id: product
+    attributes:
+      label: Security product and version
+      placeholder: Microsoft Defender, McAfee, Norton, ...
+    validations:
+      required: true
+  - type: input
+    id: detection
+    attributes:
+      label: Detection name
+      description: For Defender, see Windows Security > Protection history.
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: When did the warning appear (download, unzip, start, while typing)?
