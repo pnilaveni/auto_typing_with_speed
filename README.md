@@ -37,7 +37,8 @@ shared.
   speed variation for a natural rhythm, start delay and repeat count.
 - **Start, Pause, Resume, Stop and Reset**, with a progress bar and clear status messages.
 - **Global hotkeys** that work from any window: emergency stop (default `Ctrl+Alt+Esc`) and
-  pause/resume (default `Ctrl+Alt+F11`). `Esc` also stops typing while AutoType Express is focused.
+  pause/resume (default `Ctrl+Alt+F11`; `Ctrl+Shift+F11` on Linux, where `Ctrl+Alt+F11` switches
+  to a text console). `Esc` also stops typing while AutoType Express is focused.
 - **Safe by default**
   - pauses automatically if you switch to another window, so text never lands in the wrong place;
   - never types into its own window;
@@ -60,50 +61,85 @@ shared.
 
 ## Download and install
 
-**Latest version: 2.0.0 for Windows** ([release notes](https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.0.0))
+**Latest version: 2.1.0 for Windows, macOS and Linux** ([release notes](https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.1.0))
 
-| Download | |
-| --- | --- |
-| [**AutoTypeExpress-2.0.0-win64.zip**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.0.0/AutoTypeExpress-2.0.0-win64.zip) | **Recommended.** Unzip and run `AutoTypeExpress.exe`. |
-| [AutoTypeExpress-2.0.0-win64-portable.exe](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.0.0/AutoTypeExpress-2.0.0-win64-portable.exe) | Single file, no unzipping. |
-| [SHA256SUMS.txt](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.0.0/SHA256SUMS.txt) | Checksums to verify the downloads. |
+| Your computer | Download | |
+| --- | --- | --- |
+| **Windows 10/11** (64-bit) | [**AutoTypeExpress-2.1.0-win64.zip**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-win64.zip) | **Recommended.** Unzip and run `AutoTypeExpress.exe`. |
+| | [AutoTypeExpress-2.1.0-win64-portable.exe](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-win64-portable.exe) | Single file, no unzipping. |
+| **Mac with Apple silicon** (M1 and later), macOS 13+ | [**AutoTypeExpress-2.1.0-macos-arm64.dmg**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-macos-arm64.dmg) | Drag the app to Applications. |
+| **Mac with Intel processor**, macOS 13+ | [**AutoTypeExpress-2.1.0-macos-x86_64.dmg**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-macos-x86_64.dmg) | Drag the app to Applications. |
+| **Linux x86-64** (X11 session) | [**AutoTypeExpress-2.1.0-linux-x86_64.AppImage**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-x86_64.AppImage) | `chmod +x`, then run. |
+| | [AutoTypeExpress-2.1.0-linux-x86_64.tar.gz](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-x86_64.tar.gz) | Portable folder with an optional menu entry. |
+| **Linux ARM64**, e.g. Raspberry Pi 5 (X11 session, glibc 2.39+) | [**AutoTypeExpress-2.1.0-linux-arm64.AppImage**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-arm64.AppImage) | Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie)+. |
+| | [AutoTypeExpress-2.1.0-linux-arm64.tar.gz](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-arm64.tar.gz) | Portable folder. |
+| All | [SHA256SUMS.txt](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/SHA256SUMS.txt) | Checksums to verify the downloads. |
 
-1. Download the ZIP above. All versions are on the
-   [Releases page](https://github.com/pnilaveni/auto_typing_with_speed/releases).
-2. Optional: verify the download (see [Verify your download](#verify-your-download)).
-3. Right-click the ZIP, choose **Extract All…**, and run `AutoTypeExpress.exe` from the
+All versions are on the [Releases page](https://github.com/pnilaveni/auto_typing_with_speed/releases).
+No installer and no administrator rights are needed on any platform.
+
+### Windows
+
+1. Download the ZIP. Optional: verify it (see [Verify your download](#verify-your-download)).
+2. Right-click the ZIP, choose **Extract All…**, and run `AutoTypeExpress.exe` from the
    extracted folder. Keep the files in that folder together.
 
 The single-file portable EXE is convenient but starts more slowly and is more likely to be flagged
 by antivirus heuristics, because it unpacks itself into a temporary folder every time it starts.
 
-> **Version 2.0.0 is not code-signed.** Unless a release says it is code-signed, the
-> executables are **not signed**, and Windows may show *"Windows protected your PC"* or your
-> antivirus may warn about a new, unsigned file. Only run files downloaded from this repository's
-> Releases page, check the SHA-256 checksum, and read
-> [Antivirus and code signing](docs/ANTIVIRUS-AND-SIGNING.md) for what to do.
+> **The Windows executables are not code-signed.** Unless a release says it is code-signed,
+> Windows may show *"Windows protected your PC"* or your antivirus may warn about a new,
+> unsigned file. Only run files downloaded from this repository's Releases page, check the
+> SHA-256 checksum, and read [Antivirus and code signing](docs/ANTIVIRUS-AND-SIGNING.md).
 
 **Requirements:** 64-bit Windows 10 or Windows 11. About 60 MB of disk space.
 
-### macOS and Linux (planned for version 2.1.0)
+### macOS
 
-* **macOS 13 or newer:** download `AutoTypeExpress-<version>-macos-arm64.dmg` (Apple silicon)
-  or `-macos-x86_64.dmg` (Intel), drag the app to Applications, and allow it under
-  **System Settings > Privacy & Security > Accessibility**. Unless the release notes say the app
-  is notarized, macOS blocks the first launch; use **Open Anyway** in Privacy & Security.
-* **Linux (x86-64, X11 session):** download the `.AppImage` (`chmod +x`, then run it) or the
-  portable `.tar.gz`. **Wayland sessions are not supported:** Wayland does not let apps send
-  keystrokes to other windows. Choose an X11 session such as "Ubuntu on Xorg" at login.
+1. Open the DMG for your Mac and drag **AutoType Express** to **Applications**.
+2. Open it. **The app is not notarized by Apple** (unless the release notes say so), so macOS
+   blocks the first launch: open **System Settings > Privacy & Security** and click
+   **Open Anyway**, then confirm. Do this only for a file from this repository's Releases page
+   whose checksum you verified.
+3. When asked, allow AutoType Express under
+   **System Settings > Privacy & Security > Accessibility**. macOS requires this permission for
+   any app that types into other apps. The app shows *Action needed* until it is granted.
 
-These packages are published once they have been tested on real Macs and Linux desktops.
-Details, permissions and limitations: [docs/PLATFORMS.md](docs/PLATFORMS.md).
+Password fields and other apps that turn on macOS *Secure Input* do not accept typed input;
+the app tells you when that is the case.
+
+### Linux
+
+```sh
+chmod +x AutoTypeExpress-2.1.0-linux-x86_64.AppImage
+./AutoTypeExpress-2.1.0-linux-x86_64.AppImage
+```
+
+Or extract the `tar.gz` and run `AutoTypeExpress/AutoTypeExpress` (`install.sh` adds a menu
+entry for the current user). Use the `linux-arm64` files on 64-bit ARM computers.
+
+> **Linux typing needs an X11 session. Wayland sessions are not supported:** Wayland does not
+> let applications send keystrokes to other windows, and AutoType Express does not get around
+> that protection. In a Wayland session the app explains this and does not type. Choose an X11
+> session at login (for example **Ubuntu on Xorg**).
+
+The ARM64 packages need glibc 2.39 or newer: Ubuntu 24.04+, Debian 13+ or Raspberry Pi OS 13
+(Trixie), 64-bit. They do not run on Raspberry Pi OS 12 (Bookworm).
+
+Details, permissions and limitations for every platform:
+[docs/PLATFORMS.md](docs/PLATFORMS.md).
 
 ### Verify your download
 
 Each release includes `SHA256SUMS.txt` and a GitHub build-provenance attestation.
 
 ```powershell
-Get-FileHash .\AutoTypeExpress-2.0.0-win64.zip -Algorithm SHA256
+Get-FileHash .\AutoTypeExpress-2.1.0-win64.zip -Algorithm SHA256
+```
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # macOS
+sha256sum -c SHA256SUMS.txt --ignore-missing       # Linux
 ```
 
 Compare the result with the line for that file in `SHA256SUMS.txt`. With the
@@ -111,7 +147,7 @@ Compare the result with the line for that file in `SHA256SUMS.txt`. With the
 release workflow:
 
 ```powershell
-gh attestation verify .\AutoTypeExpress-2.0.0-win64.zip --repo pnilaveni/auto_typing_with_speed
+gh attestation verify .\AutoTypeExpress-2.1.0-win64.zip --repo pnilaveni/auto_typing_with_speed
 ```
 
 ## How to use
@@ -138,8 +174,9 @@ back into the destination window.
 | Remember text between sessions | Saves your text unencrypted in the settings file. Off by default. |
 | Emergency stop / Pause hotkeys | Choose from a few combinations that rarely conflict with other apps. |
 
-Settings are stored in `%APPDATA%\AutoType Express\settings.json`; logs are in the `logs` folder
-next to it. Use **ⓘ → Open settings folder** to find them.
+Settings are stored in `settings.json` (logs are in the `logs` folder next to it):
+`%APPDATA%\AutoType Express` on Windows, `~/Library/Application Support/AutoType Express` on
+macOS and `~/.config/autotype-express` on Linux. Use **ⓘ → Open settings folder** to find them.
 
 ## Troubleshooting
 
@@ -186,7 +223,7 @@ or services whose terms forbid automation.
 ## License
 
 AutoType Express is free software, licensed under the
-[GNU General Public License v3.0](LICENSE). The Windows builds include Qt for Python (PySide6),
-licensed under the LGPL-3.0; see `THIRD-PARTY-NOTICES.txt` in the download.
+[GNU General Public License v3.0](LICENSE). The builds for every platform include Qt for
+Python (PySide6), licensed under the LGPL-3.0; see `THIRD-PARTY-NOTICES.txt` in the download.
 
 Changes in each version are listed in the [changelog](CHANGELOG.md).

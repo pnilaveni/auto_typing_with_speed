@@ -9,7 +9,7 @@ small part that talks to the operating system is different:
 | Global hotkeys | `RegisterHotKey` | Carbon `RegisterEventHotKey` | `XGrabKey` | Not available |
 | Focus-change pause | foreground window handle | frontmost window/app (`CGWindowListCopyWindowInfo`) | `_NET_ACTIVE_WINDOW` | Not available |
 | Permission needed | none (no admin) | **Accessibility** | none | n/a |
-| Package | ZIP (+ one-file EXE) | DMG with `AutoType Express.app` (arm64 and Intel) | AppImage and portable `tar.gz` | n/a |
+| Package | ZIP (+ one-file EXE) | DMG with `AutoType Express.app` (arm64 and Intel) | AppImage and portable `tar.gz` (x86-64 and ARM64) | n/a |
 
 The code is in `src/autotype_express/platform/` (`win32.py`, `macos.py`, `x11.py`, `hotkeys.py`);
 `platform/__init__.py` picks the backend at run time. Every platform keeps the same safety
@@ -96,9 +96,25 @@ Without them the app is signed **ad hoc** by PyInstaller. That keeps the bundle 
 
 ## Linux
 
-**Requirements:** x86-64, glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+ and
-similar), and an **X11 session**. Builds are made on Ubuntu 22.04 and tested on the current
-Ubuntu release.
+**Requirements:** an **X11 session** and one of:
+
+| Package | Processor | Minimum system |
+| --- | --- | --- |
+| `linux-x86_64` | x86-64 (Intel/AMD) | glibc 2.35: Ubuntu 22.04+, Debian 12+, Fedora 36+ and similar |
+| `linux-arm64` | 64-bit ARM, e.g. **Raspberry Pi 5** | glibc 2.39: Ubuntu 24.04+, Debian 13+, **Raspberry Pi OS 13 (Trixie)** 64-bit |
+
+The ARM64 package does **not** run on Raspberry Pi OS 12 (Bookworm, glibc 2.36): the Qt for
+Python libraries for ARM64 Linux are built for glibc 2.39 and newer. On Bookworm, run from
+source instead (see the README) or upgrade to Trixie. 32-bit Raspberry Pi OS is not supported.
+
+x86-64 builds are made on Ubuntu 22.04, ARM64 builds on Ubuntu 24.04. CI tests the packages on
+a newer Ubuntu inside a full XFCE desktop session, and runs the real-keystroke tests on a bare
+X server and in XFCE (x86-64 and ARM64).
+
+**Raspberry Pi:** the ARM64 package is built and tested on GitHub's ARM64 (Neoverse) Linux
+machines, not on a physical Raspberry Pi. Recent Raspberry Pi OS desktops start a Wayland
+session (labwc) by default, where typing is not available (see below). If your image offers it,
+switch to X11 with `sudo raspi-config` > *Advanced Options* > *Wayland* > *X11*, then reboot.
 
 ### AppImage (single file)
 
@@ -106,6 +122,8 @@ Ubuntu release.
 chmod +x AutoTypeExpress-<version>-linux-x86_64.AppImage
 ./AutoTypeExpress-<version>-linux-x86_64.AppImage
 ```
+
+(Use the `linux-arm64` file on ARM64.)
 
 The AppImage uses FUSE to mount itself. If FUSE is unavailable (some containers and minimal
 systems), run it with `--appimage-extract-and-run`, or use the portable archive.

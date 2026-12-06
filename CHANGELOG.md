@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
+macOS and Linux versions. Windows behaves as in 2.0.0.
+
 ### Added
 
 - macOS support (13 Ventura or newer, Apple silicon and Intel): typing with Quartz keyboard
@@ -16,12 +20,19 @@ All notable changes to this project are documented here. The format follows
 - Linux X11 support: typing through XTEST (any Unicode character, independent of the keyboard
   layout), `XGrabKey` global hotkeys and `_NET_ACTIVE_WINDOW` focus tracking. Packaged as an
   AppImage and a portable `tar.gz` with a desktop entry and a per-user `install.sh`.
+- Linux ARM64 packages (AppImage and `tar.gz`) for 64-bit ARM systems such as the Raspberry Pi 5
+  with Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie); they need glibc 2.39 or newer.
 - Wayland sessions are detected and refused with an explanation instead of typing nowhere; see
   `docs/PLATFORMS.md` for the reasons and the xdg-desktop-portal route.
 - `--gui-smoke-test SECONDS [--screenshot FILE]` command-line option that opens the real window,
   checks it and exits (used by CI on every platform).
-- CI runs unit tests on Windows, macOS and Linux, real-keystroke integration tests (Linux under
-  Xvfb), native builds for all platforms and package smoke tests.
+- CI runs unit tests on Windows, macOS and Linux and native builds for every package.
+  Real-keystroke end-to-end tests (complete Dummy Text, Unicode and emoji, repeats, typing
+  speed, pause/resume and emergency stop through the real global hotkeys, and the focus-change
+  pause) run on the Windows and macOS runners' desktops, on a bare X server and in a full XFCE
+  desktop session (x86-64 and ARM64). The Linux packages are also started inside XFCE.
+- Security checks: `pip-audit` on every operating system, CodeQL for the Python code and the
+  workflows, in addition to bandit and the Defender scan.
 
 ### Changed
 
@@ -29,6 +40,9 @@ All notable changes to this project are documented here. The format follows
   typing engine are shared by all platforms.
 - Lock files in `requirements/` are universal (one file for every platform).
 - Settings on macOS are stored in `~/Library/Application Support/AutoType Express`.
+- On Linux the default pause/resume hotkey is `Ctrl+Shift+F11`, and `Ctrl+Alt+F11` is not
+  offered: X servers use `Ctrl+Alt+F1`-`F12` to switch to a text console, so it never reaches
+  applications (found by the new end-to-end tests).
 
 ## [2.0.0] - 2026-12-06
 
@@ -90,6 +104,7 @@ A complete rebuild of the application as **AutoType Express**.
 
 - Initial Tkinter version with typing speed, start delay and loop count.
 
-[Unreleased]: https://github.com/pnilaveni/auto_typing_with_speed/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/pnilaveni/auto_typing_with_speed/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/pnilaveni/auto_typing_with_speed/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.0.0
 [1.0.0]: https://github.com/pnilaveni/auto_typing_with_speed/tree/d0037cfc02cd92dcb6fa65c1a91a196a3e696b87

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -128,3 +129,13 @@ def test_builtin_presets_are_valid() -> None:
 )
 def test_validate_preset_name(name: str, ok: bool) -> None:
     assert (settings.validate_preset_name(name) is None) is ok
+
+
+@pytest.mark.skipif(sys.platform in ("win32", "darwin"), reason="X11 virtual-terminal keys")
+def test_linux_never_offers_ctrl_alt_function_keys(tmp_path: Path) -> None:
+    """Ctrl+Alt+F1..F12 switch the virtual terminal on Linux and never reach applications."""
+    assert not [h for h in settings.PAUSE_HOTKEYS if h.startswith("Ctrl+Alt+F")]
+    assert Settings().pause_hotkey == "Ctrl+Shift+F11"
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"pause_hotkey": "Ctrl+Alt+F11"}), encoding="utf-8")
+    assert settings.load(path).pause_hotkey == "Ctrl+Shift+F11"
