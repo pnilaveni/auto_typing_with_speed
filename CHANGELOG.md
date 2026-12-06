@@ -36,6 +36,8 @@ A complete rebuild of the application as **AutoType Express**.
 
 ### Added
 
+- **Dummy text** button that fills the editor with the complete standard Lorem Ipsum passage
+  (undo with `Ctrl+Z`); disabled while typing.
 - Modern Qt (PySide6) interface with light, dark and system themes, high-DPI support and a
   resizable layout.
 - Text editor with live character, word and line counts; paste, clear and open text files
