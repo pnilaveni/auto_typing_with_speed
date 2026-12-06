@@ -28,7 +28,8 @@ shared.
 ## Features
 
 - **Large text editor** with live character, word and line counts; paste, open `.txt` files or
-  type directly.
+  type directly. A **Dummy text** button fills it with the standard Lorem Ipsum passage for quick
+  tests (`Ctrl+Z` restores your previous text).
 - **Speed control**: 1 ms to 5 s between keystrokes (shown as words per minute), optional random
   speed variation for a natural rhythm, start delay and repeat count.
 - **Start, Pause, Resume, Stop and Reset**, with a progress bar and clear status messages.
