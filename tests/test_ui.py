@@ -388,3 +388,19 @@ def test_dummy_text_disabled_while_typing(qtbot, window: MainWindow, backend: Fa
     window.stop_typing()
     wait_idle(qtbot, window)
     assert window.dummy_button.isEnabled()
+
+
+def test_pause_icon_after_theme_change(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
+    """Regression: stop while paused left iconName="play"; a theme change drew a play icon."""
+    window.editor.setPlainText("x" * 300)
+    window.delay_spin.setValue(20)
+    window.start_typing()
+    qtbot.waitUntil(lambda: window.session is not None and window.session.state is State.TYPING)
+    window.pause_button.click()
+    qtbot.waitUntil(lambda: window.status_pill.text() == "Paused")
+    assert window.pause_button.property("iconName") == "play"
+    window.stop_button.click()
+    wait_idle(qtbot, window)
+    window.cycle_theme()
+    assert window.pause_button.text() == "Pause"
+    assert window.pause_button.property("iconName") == "pause"
