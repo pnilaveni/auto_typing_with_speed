@@ -54,7 +54,7 @@ from autotype_express.platform import (
     default_backend,
     default_focus_tracker,
 )
-from autotype_express.text import LOREM_IPSUM, count_words
+from autotype_express.text import count_words, dummy_text
 from autotype_express.ui import icons, theme
 from autotype_express.ui.bridge import EngineBridge, HotkeyBridge
 
@@ -669,12 +669,12 @@ class MainWindow(QMainWindow):
         self.editor.paste()
 
     def insert_dummy_text(self) -> None:
-        """Replace the editor's text with the Lorem Ipsum passage (undo with Ctrl+Z)."""
+        """Replace the editor text with the complete five-section dummy text (undo with Ctrl+Z)."""
         if self.session is not None:
             return
         self.editor.setFocus()
         self.editor.selectAll()
-        self.editor.textCursor().insertText(LOREM_IPSUM)  # keeps undo history
+        self.editor.textCursor().insertText(dummy_text())  # keeps undo history
 
     def clear_text(self) -> None:
         if self.editor.toPlainText() and self.session is None:

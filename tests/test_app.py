@@ -20,6 +20,7 @@ def test_self_test_passes(qapp, tmp_path: Path) -> None:  # type: ignore[no-unty
     data = json.loads(report.read_text(encoding="utf-8"))
     assert data["passed"] is True
     assert data["unicode"] is True
+    assert data["dummy_text"] is True
 
 
 def test_module_entry_point_runs_in_subprocess(tmp_path: Path) -> None:
