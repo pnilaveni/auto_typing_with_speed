@@ -796,13 +796,14 @@ class MainWindow(QMainWindow):
             return
         if state is State.PAUSED:
             self._set_running_ui(paused=True)
-            resume_key = self.settings.pause_hotkey
+            active = getattr(self, "_active_hotkeys", {"pause": self.settings.pause_hotkey})
+            key = display_hotkey(active["pause"]) if active.get("pause") else None
             details = {
-                PauseReason.USER: f"Press Resume or {resume_key} to continue.",
+                PauseReason.USER: f"Press Resume{f' or {key}' if key else ''} to continue.",
                 PauseReason.FOCUS_LOST: "The destination window changed. Click back into it, "
-                f"then press {resume_key} (or Resume here).",
+                + (f"then press {key} (or Resume here)." if key else "then press Resume here."),
                 PauseReason.OWN_WINDOW: "AutoType Express was the active window. Click into the "
-                f"destination window, then press {resume_key}.",
+                + (f"destination window, then press {key}." if key else "destination window."),
             }
             self._set_status("Paused", details.get(reason or PauseReason.USER, ""), "warning")
             if reason is not PauseReason.USER:
@@ -889,22 +890,53 @@ class MainWindow(QMainWindow):
 
     # ================================================================== hotkeys
     def register_hotkeys(self) -> None:
+        """Register the chosen hotkeys. If the desktop or another app already uses one, fall back
+        to the next free combination for that action, and show what is actually active."""
         self.unregister_hotkeys()
         self._hotkeys_available = False
+        self._active_hotkeys: dict[str, str | None] = {"stop": None, "pause": None}
+        actions = {
+            "stop": (self.settings.stop_hotkey, settings.STOP_HOTKEYS,
+                     self.hotkey_bridge.stop_pressed.emit),
+            "pause": (self.settings.pause_hotkey, settings.PAUSE_HOTKEYS,
+                      self.hotkey_bridge.pause_pressed.emit),
+        }  # fmt: skip
+        queues = {
+            name: [chosen] + [c for c in choices if c != chosen]
+            for name, (chosen, choices, _cb) in actions.items()
+        }
+        unavailable: dict[str, str] = {}
         try:
-            hotkeys = create_hotkeys(
-                {
-                    self.settings.stop_hotkey: self.hotkey_bridge.stop_pressed.emit,
-                    self.settings.pause_hotkey: self.hotkey_bridge.pause_pressed.emit,
-                }
-            )
-            if hotkeys is not None:
+            while True:
+                current = {name: q[0] for name, q in queues.items() if q}
+                if not current:
+                    break
+                hotkeys = create_hotkeys(
+                    {combo: actions[name][2] for name, combo in current.items()}
+                )
+                if hotkeys is None:
+                    break
                 hotkeys.start()
-                self._hotkeys = hotkeys
-                self._hotkeys_available = len(hotkeys.failed) < 2
-                if hotkeys.failed:
-                    problems = "; ".join(f"{k}: {v}" for k, v in hotkeys.failed.items())
-                    self.statusBar().showMessage(f"Hotkey unavailable - {problems}", 15000)
+                failed = {name: combo for name, combo in current.items() if combo in hotkeys.failed}
+                if not failed or all(len(queues[name]) == 1 for name in failed):
+                    self._hotkeys = hotkeys
+                    for name, combo in current.items():
+                        if name not in failed:
+                            self._active_hotkeys[name] = combo
+                    unavailable.update({c: hotkeys.failed[c] for c in failed.values()})
+                    break
+                # Try the next combination for each action that failed; register again so
+                # that only one hotkey service (and one grab per action) exists at a time.
+                hotkeys.stop()
+                for name, combo in failed.items():
+                    unavailable[combo] = hotkeys.failed[combo]
+                    if len(queues[name]) > 1:
+                        queues[name].pop(0)
+            self._hotkeys_available = any(self._active_hotkeys.values())
+            if unavailable:
+                problems = "; ".join(f"{k}: {v}" for k, v in unavailable.items())
+                log.info("Hotkeys unavailable: %s", problems)
+                self.statusBar().showMessage(f"Hotkey unavailable - {problems}", 15000)
         except Exception:
             log.exception("Could not register global hotkeys")
         self._update_hotkey_label()
@@ -922,9 +954,18 @@ class MainWindow(QMainWindow):
                 "Use Stop or Esc in this window"
             )
             return
+        active = getattr(
+            self,
+            "_active_hotkeys",
+            {"stop": self.settings.stop_hotkey, "pause": self.settings.pause_hotkey},
+        )
+
+        def shown(name: str) -> str:
+            combo = active.get(name)
+            return display_hotkey(combo) if combo else "not available"
+
         self.hotkey_label.setText(
-            f"Emergency stop: {display_hotkey(self.settings.stop_hotkey)}   ·   "
-            f"Pause/Resume: {display_hotkey(self.settings.pause_hotkey)}   ·   "
+            f"Emergency stop: {shown('stop')}   ·   Pause/Resume: {shown('pause')}   ·   "
             "Works from any window"
         )
 
