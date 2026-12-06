@@ -24,7 +24,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
-from autotype_express.platform import FocusTracker, InputBlockedError, KeyboardBackend
+from autotype_express.platform import (
+    FocusTracker,
+    InputBlockedError,
+    KeyboardBackend,
+    timing_activity,
+)
 from autotype_express.text import ENTER, KeyAction, PreparedText, prepare_text
 
 log = logging.getLogger(__name__)
@@ -342,7 +347,9 @@ class TypingSession:
 
     def _run(self) -> None:
         outcome, message = Outcome.FAILED, "Unknown error"
+        activity = timing_activity()
         try:
+            activity.__enter__()
             self._countdown(self.config.start_delay_s)
             self._acquire_target()
             self._set_state(State.TYPING)
@@ -359,6 +366,7 @@ class TypingSession:
             log.exception("Typing session failed")
             outcome, message = Outcome.FAILED, f"Unexpected error: {exc}"
         finally:
+            activity.__exit__(None, None, None)
             with self._state_lock:
                 self._state = State.IDLE
             if self._holds_lock:

@@ -94,7 +94,10 @@ def _macos_diagnostics() -> str:
         f"(pid {front.processIdentifier() if front else None})",
     ]
     options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
-    for info in list(Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or [])[:8]:
+    windows = list(Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or [])
+    normal = [w for w in windows if int(w.get("kCGWindowLayer", 1)) == 0]
+    lines.append(f"{len(windows)} on-screen windows, {len(normal)} at layer 0 (front first):")
+    for info in normal[:6]:
         lines.append(
             f"window {info.get('kCGWindowNumber')} layer {info.get('kCGWindowLayer')} "
             f"owner {info.get('kCGWindowOwnerName')} pid {info.get('kCGWindowOwnerPID')}"
@@ -361,6 +364,12 @@ class Desktop:
                 and self.widget.focus_get() is self.widget
             )
 
+        if not _wait_for(self.root, ours, 5):
+            # One more attempt: re-show the window and activate again (a desktop can be slow to
+            # reorder windows right after another test).
+            self.root.withdraw()
+            self.root.update()
+            _activate(self.root, self.widget)
         if not _wait_for(self.root, ours, 5):
             detail = ""
             if platform.session_type() == platform.MACOS:

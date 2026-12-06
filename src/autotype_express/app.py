@@ -210,6 +210,10 @@ def _platform_checks() -> dict[str, object]:
         checks["quartz_events"] = callable(Quartz.CGEventKeyboardSetUnicodeString)
         checks["hotkey_codes"] = hotkeys.mac_hotkey_codes("Ctrl+Alt+Esc") == (0x1800, 0x35)
         checks["carbon"] = bool(macos._carbon())
+        with macos.user_initiated_activity("Self-test"):
+            from Foundation import NSProcessInfo  # type: ignore[import-not-found]
+
+            checks["timing_activity"] = NSProcessInfo.processInfo() is not None
     else:
         from Xlib.ext import xtest  # type: ignore[import-untyped]
 
