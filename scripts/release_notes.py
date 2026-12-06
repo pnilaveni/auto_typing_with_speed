@@ -61,6 +61,8 @@ def build_notes(version: str, windows_signed: bool, mac_notarized: bool) -> str:
 | `AutoTypeExpress-{v}-macos-x86_64.dmg` | macOS 13+, Intel | As above, for Intel Macs. |
 | `AutoTypeExpress-{v}-linux-x86_64.AppImage` | Linux x86-64, X11 | Single file: `chmod +x` and run. |
 | `AutoTypeExpress-{v}-linux-x86_64.tar.gz` | Linux x86-64, X11 | Portable folder; `install.sh` adds a menu entry. |
+| `AutoTypeExpress-{v}-linux-arm64.AppImage` | Linux ARM64 (e.g. Raspberry Pi 5), X11, glibc 2.39+ | As the x86-64 AppImage. Needs Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie)+; not Raspberry Pi OS 12 (Bookworm). |
+| `AutoTypeExpress-{v}-linux-arm64.tar.gz` | Linux ARM64, X11, glibc 2.39+ | Portable folder for ARM64. |
 | `SHA256SUMS.txt` | all | SHA-256 checksums for the files above. |
 
 No installation and no administrator rights needed on any platform. On Linux, typing works in

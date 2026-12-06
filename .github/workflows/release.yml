@@ -37,6 +37,10 @@ env:
   APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
   APPIMAGE_RUNTIME_URL: https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
   APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+  APPIMAGETOOL_ARM64_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-aarch64.AppImage
+  APPIMAGETOOL_ARM64_SHA256: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+  APPIMAGE_RUNTIME_ARM64_URL: https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64
+  APPIMAGE_RUNTIME_ARM64_SHA256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
 
 jobs:
   check:
@@ -259,10 +263,19 @@ jobs:
           retention-days: 7
 
   linux:
-    name: Linux build
+    # x86-64 on the oldest supported glibc so it also runs on newer systems. ARM64 on Ubuntu
+    # 24.04, because Qt for Python's ARM64 Linux wheels need glibc 2.39 or newer.
+    name: Linux build (${{ matrix.arch }})
     needs: check
-    runs-on: ubuntu-22.04 # oldest supported glibc, so the binaries also run on newer systems
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -279,12 +292,21 @@ jobs:
         run: python -m pip install --require-hashes -r requirements/build.txt
 
       - name: Download pinned AppImage tools (SHA-256 verified)
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
+          if [ "$ARCH" = arm64 ]; then
+            tool_url=$APPIMAGETOOL_ARM64_URL tool_sha=$APPIMAGETOOL_ARM64_SHA256
+            runtime_url=$APPIMAGE_RUNTIME_ARM64_URL runtime_sha=$APPIMAGE_RUNTIME_ARM64_SHA256
+          else
+            tool_url=$APPIMAGETOOL_URL tool_sha=$APPIMAGETOOL_SHA256
+            runtime_url=$APPIMAGE_RUNTIME_URL runtime_sha=$APPIMAGE_RUNTIME_SHA256
+          fi
           mkdir -p "$RUNNER_TEMP/appimage" && cd "$RUNNER_TEMP/appimage"
-          curl -fsSL -o appimagetool "$APPIMAGETOOL_URL"
-          curl -fsSL -o runtime "$APPIMAGE_RUNTIME_URL"
-          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c -
-          echo "$APPIMAGE_RUNTIME_SHA256  runtime" | sha256sum -c -
+          curl -fsSL -o appimagetool "$tool_url"
+          curl -fsSL -o runtime "$runtime_url"
+          echo "$tool_sha  appimagetool" | sha256sum -c -
+          echo "$runtime_sha  runtime" | sha256sum -c -
           chmod +x appimagetool
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimage/appimagetool" >> "$GITHUB_ENV"
           echo "APPIMAGE_RUNTIME=$RUNNER_TEMP/appimage/runtime" >> "$GITHUB_ENV"
@@ -296,7 +318,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-linux
+          name: release-linux-${{ matrix.arch }}
           path: |
             dist/*.tar.gz
             dist/*.AppImage

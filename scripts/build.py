@@ -354,7 +354,8 @@ def make_appimage(target: Path) -> bool:
     if os.environ.get("APPIMAGE_RUNTIME"):
         cmd += ["--runtime-file", os.environ["APPIMAGE_RUNTIME"]]
     cmd += [str(appdir), str(target)]
-    env = {**os.environ, "ARCH": arch()}
+    # appimagetool names architectures like the kernel does (x86_64, aarch64).
+    env = {**os.environ, "ARCH": {"arm64": "aarch64"}.get(arch(), arch())}
     subprocess.run(cmd, check=True, env=env)
     target.chmod(0o755)
     return True
