@@ -465,3 +465,28 @@ def test_no_free_stop_hotkey_is_shown_as_not_available(  # type: ignore[no-untyp
     window.register_hotkeys()
     assert "Emergency stop: not available" in window.hotkey_label.text()
     assert window._active_hotkeys["pause"] == window.settings.pause_hotkey  # type: ignore[attr-defined]
+
+
+def test_footer_shows_version_and_publisher(window: MainWindow) -> None:
+    from autotype_express import _meta
+
+    text = window.footer_label.text()
+    assert _meta.__version__ in text and _meta.PUBLISHER in text and _meta.PUBLISHER_URL in text
+    assert window.footer_label.openExternalLinks()
+
+
+def test_about_dialog_branding_and_links(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
+    from autotype_express import _meta
+    from autotype_express.ui.about import AboutDialog
+
+    dialog = AboutDialog(window)
+    qtbot.addWidget(dialog)
+    assert _meta.__version__ in dialog.version_label.text()
+    links = dialog.links_label.text()
+    assert _meta.PUBLISHER_URL in links and _meta.REPO_URL in links
+    assert dialog.links_label.openExternalLinks()
+    legal = dialog.legal_label.text()
+    assert "2026 ClientsDemos" in legal
+    assert "AutoType Express contributors" in legal  # earlier authors keep their copyright
+    assert _meta.LICENSE_URL in legal and "GPL-3.0" in legal
+    assert dialog.legal_label.openExternalLinks()

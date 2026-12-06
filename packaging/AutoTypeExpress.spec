@@ -142,6 +142,9 @@ else:
                 "CFBundleShortVersionString": _meta.__version__,
                 "CFBundleVersion": _meta.__version__,
                 "NSHumanReadableCopyright": _meta.COPYRIGHT,
+                "CFBundleGetInfoString": (
+                    f"{APP_NAME} {_meta.__version__} - {_meta.TAGLINE}. {_meta.COPYRIGHT_OWNER}."
+                ),
                 "NSHighResolutionCapable": True,
                 "LSApplicationCategoryType": "public.app-category.productivity",
                 "LSMinimumSystemVersion": "13.0",

@@ -88,6 +88,7 @@ def source_date_epoch() -> int:
 def write_version_info() -> Path:
     parts = [int(p) for p in VERSION.split(".")] + [0]
     tup = tuple(parts[:4])
+    comments = f"{_meta.MARKETING_TAGLINE} {_meta.PUBLISHER_URL} | {_meta.REPO_URL}"
     text = f"""# UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(filevers={tup}, prodvers={tup}, mask=0x3f, flags=0x0, OS=0x40004,
@@ -96,14 +97,14 @@ VSVersionInfo(
     StringFileInfo([
       StringTable('040904B0', [
         StringStruct('CompanyName', {_meta.PUBLISHER!r}),
-        StringStruct('FileDescription', {_meta.APP_NAME!r}),
+        StringStruct('FileDescription', {_meta.APP_NAME + " - " + _meta.TAGLINE!r}),
         StringStruct('FileVersion', {VERSION!r}),
         StringStruct('InternalName', {NAME!r}),
         StringStruct('LegalCopyright', {_meta.COPYRIGHT!r}),
         StringStruct('OriginalFilename', {NAME + ".exe"!r}),
         StringStruct('ProductName', {_meta.APP_NAME!r}),
         StringStruct('ProductVersion', {VERSION!r}),
-        StringStruct('Comments', {_meta.DESCRIPTION + ". " + _meta.REPO_URL!r})])
+        StringStruct('Comments', {comments!r})])
     ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
@@ -216,7 +217,10 @@ def desktop_entry(exec_line: str, icon: str) -> str:
         "[Desktop Entry]\n"
         "Type=Application\n"
         f"Name={_meta.APP_NAME}\n"
+        f"GenericName={_meta.TAGLINE}\n"
         f"Comment={_meta.DESCRIPTION}\n"
+        "Keywords=typing;automation;autotype;keyboard;text;\n"
+        f"X-AppImage-Version={VERSION}\n"
         f"Exec={exec_line}\n"
         f"Icon={icon}\n"
         "Terminal=false\n"
