@@ -15,12 +15,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import ctypes.util
 import logging
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from autotype_express.platform import InputBlockedError, InputUnavailableError
 from autotype_express.platform.hotkeys import mac_hotkey_codes
@@ -79,6 +80,29 @@ def secure_input_enabled() -> bool:
         return bool(carbon.IsSecureEventInputEnabled())
     except (OSError, AttributeError):
         return False
+
+
+@contextlib.contextmanager
+def user_initiated_activity(reason: str) -> Iterator[None]:
+    """Keep timers precise while typing (``NSProcessInfo`` activity: user-initiated and latency
+    critical). This is the documented way to opt out of App Nap for user-requested work."""
+    try:
+        from Foundation import (  # type: ignore[import-not-found]
+            NSActivityLatencyCritical,
+            NSActivityUserInitiated,
+            NSProcessInfo,
+        )
+    except ImportError:
+        yield
+        return
+    info = NSProcessInfo.processInfo()
+    token = info.beginActivityWithOptions_reason_(
+        NSActivityUserInitiated | NSActivityLatencyCritical, reason
+    )
+    try:
+        yield
+    finally:
+        info.endActivity_(token)
 
 
 # ------------------------------------------------------------------------------- keyboard

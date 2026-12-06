@@ -13,6 +13,7 @@ let ordinary applications inject keystrokes into other applications (see docs/PL
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 from collections.abc import Callable, Mapping
@@ -169,6 +170,20 @@ def modifier_names() -> tuple[str, str, str]:
     if IS_WINDOWS:
         return ("Ctrl", "Alt", "Win")
     return ("Ctrl", "Alt", "Super")
+
+
+def timing_activity() -> contextlib.AbstractContextManager[object]:
+    """Held while a typing session runs. On macOS it tells the system that precise timing is
+    needed (App Nap and timer coalescing would otherwise slow typing down, for example while the
+    window is minimised). Does nothing elsewhere."""
+    if IS_MACOS:
+        try:
+            from autotype_express.platform.macos import user_initiated_activity
+
+            return user_initiated_activity("Typing text")  # type: ignore[no-any-return,has-type,unused-ignore]
+        except ImportError:
+            pass
+    return contextlib.nullcontext()
 
 
 def permission_problem() -> str | None:

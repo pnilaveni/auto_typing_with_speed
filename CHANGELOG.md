@@ -45,6 +45,8 @@ macOS and Linux versions. Windows behaves as in 2.0.0.
   applications (found by the new end-to-end tests).
 - The typing delay now includes the time needed to check the destination window and send the
   keystroke, so the configured speed is kept where those checks are slow (macOS).
+- macOS: while typing, the app asks the system for precise timers (a user-initiated activity),
+  so App Nap does not slow typing down, for example when the window is minimised.
 
 ## [2.0.0] - 2026-12-06
 
