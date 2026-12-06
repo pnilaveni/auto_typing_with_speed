@@ -43,7 +43,7 @@ version = { attr = "autotype_express._meta.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-autotype_express = ["assets/*.svg", "assets/*.ico", "assets/*.png"]
+autotype_express = ["assets/*.svg", "assets/*.ico", "assets/*.png", "assets/*.txt"]
 
 [tool.ruff]
 line-length = 100

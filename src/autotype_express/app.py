@@ -120,6 +120,24 @@ class _RecordingBackend:
         return False
 
 
+def _dummy_text_intact() -> bool:
+    """The bundled dummy-text resource is present and byte-for-byte unchanged."""
+    import zlib
+
+    from autotype_express import text
+
+    try:
+        sample = text.dummy_text()
+    except (OSError, UnicodeDecodeError):
+        return False
+    lines = sample.split("\n")
+    return (
+        len(sample) == text.DUMMY_TEXT_LENGTH
+        and zlib.crc32(sample.encode("utf-8")) == text.DUMMY_TEXT_CRC32
+        and tuple(lines[0::3]) == text.DUMMY_TEXT_SECTIONS
+    )
+
+
 def run_self_test() -> dict[str, object]:
     """Exercise the packaged app without sending real keystrokes. Used by CI."""
     from PySide6.QtWidgets import QApplication
@@ -156,6 +174,7 @@ def run_self_test() -> dict[str, object]:
     checks["enter_and_tab"] = (
         kinds.count(ActionKind.ENTER) == 1 and kinds.count(ActionKind.TAB) == 1
     )
+    checks["dummy_text"] = _dummy_text_intact()
 
     if sys.platform == "win32":
         import ctypes
