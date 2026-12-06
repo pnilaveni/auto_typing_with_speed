@@ -69,8 +69,20 @@ pass. If the project lives in OneDrive or Dropbox, sync can lock files mid-build
 ### Reproducibility
 
 Dependencies are installed from `requirements/*.txt` with `--require-hashes`, `PYTHONHASHSEED` is
-fixed and ZIP timestamps come from `SOURCE_DATE_EPOCH` (the last commit time). Two clean builds
-of the same commit with the same Python version produce byte-identical executables and ZIPs.
+fixed and ZIP timestamps come from `SOURCE_DATE_EPOCH` (the last commit time).
+
+What this guarantees, and what it does not:
+
+- Rebuilding the **same commit on the same machine with the same Python installation** produces
+  byte-identical executables and ZIPs (verified with three clean builds).
+- A **different commit** produces different bytes even if the application code is unchanged,
+  because the commit time is embedded as the build timestamp.
+- A **different machine or Python installation** (for example the GitHub-hosted runner compared
+  with a local python.org install of the same version) can produce different bytes, because the
+  bundled Python runtime files are not identical.
+
+The official downloads are therefore the files built by the release workflow. Check them against
+`SHA256SUMS.txt` and the build-provenance attestation rather than against a local build.
 
 To update dependencies, edit `requirements/*.in` and regenerate the lock files on Windows:
 
