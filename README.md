@@ -6,7 +6,7 @@
 <p align="center">
   <b>Smart Typing Automation</b> · <i>Less Typing. More Productivity.</i><br>
   Type any text into any application at a speed you control.<br>
-  Windows · macOS · Linux (X11)<br>
+  Windows · macOS (preview) · Linux X11 (preview)<br>
   Unicode-aware · pause, resume and emergency stop · light and dark themes · no admin rights
 </p>
 
@@ -68,19 +68,24 @@ shared.
 
 ## Download and install
 
-**Latest version: 2.1.0 for Windows, macOS and Linux** ([release notes](https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.1.0))
+**Latest version: 2.1.0 for Windows, with macOS and Linux preview builds** ([release notes](https://github.com/pnilaveni/auto_typing_with_speed/releases/tag/v2.1.0))
 
 | Your computer | Download | |
 | --- | --- | --- |
 | **Windows 10/11** (64-bit) | [**AutoTypeExpress-2.1.0-win64.zip**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-win64.zip) | **Recommended.** Unzip and run `AutoTypeExpress.exe`. |
 | | [AutoTypeExpress-2.1.0-win64-portable.exe](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-win64-portable.exe) | Single file, no unzipping. |
-| **Mac with Apple silicon** (M1 and later), macOS 13+ | [**AutoTypeExpress-2.1.0-macos-arm64.dmg**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-macos-arm64.dmg) | Drag the app to Applications. |
-| **Mac with Intel processor**, macOS 13+ | [**AutoTypeExpress-2.1.0-macos-x86_64.dmg**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-macos-x86_64.dmg) | Drag the app to Applications. |
-| **Linux x86-64** (X11 session) | [**AutoTypeExpress-2.1.0-linux-x86_64.AppImage**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-x86_64.AppImage) | `chmod +x`, then run. |
-| | [AutoTypeExpress-2.1.0-linux-x86_64.tar.gz](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-x86_64.tar.gz) | Portable folder with an optional menu entry. |
-| **Linux ARM64**, e.g. Raspberry Pi 5 (X11 session, glibc 2.39+) | [**AutoTypeExpress-2.1.0-linux-arm64.AppImage**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-arm64.AppImage) | Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie)+. |
-| | [AutoTypeExpress-2.1.0-linux-arm64.tar.gz](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-arm64.tar.gz) | Portable folder. |
+| **Mac with Apple silicon** (M1 and later), macOS 13+ | [**AutoTypeExpress-2.1.0-macos-arm64.dmg**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-macos-arm64.dmg) | **Preview.** Drag the app to Applications. |
+| **Mac with Intel processor**, macOS 13+ | [**AutoTypeExpress-2.1.0-macos-x86_64.dmg**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-macos-x86_64.dmg) | **Preview.** Drag the app to Applications. |
+| **Linux x86-64** (X11 session) | [**AutoTypeExpress-2.1.0-linux-x86_64.AppImage**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-x86_64.AppImage) | **Preview.** `chmod +x`, then run. |
+| | [AutoTypeExpress-2.1.0-linux-x86_64.tar.gz](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-x86_64.tar.gz) | Preview. Portable folder with an optional menu entry. |
+| **Linux ARM64**, e.g. Raspberry Pi 5 (X11 session, glibc 2.39+) | [**AutoTypeExpress-2.1.0-linux-arm64.AppImage**](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-arm64.AppImage) | **Preview.** Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie)+. |
+| | [AutoTypeExpress-2.1.0-linux-arm64.tar.gz](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/AutoTypeExpress-2.1.0-linux-arm64.tar.gz) | Preview. Portable folder. |
 | All | [SHA256SUMS.txt](https://github.com/pnilaveni/auto_typing_with_speed/releases/download/v2.1.0/SHA256SUMS.txt) | Checksums to verify the downloads. |
+
+> **macOS and Linux builds are previews.** They pass automated real-keystroke tests on virtual
+> machines, but have not yet been tested on physical Macs, Linux PCs or a Raspberry Pi. Please
+> read [Testing and known limitations](#testing-and-known-limitations) before relying on them, and
+> report problems in [Issues](https://github.com/pnilaveni/auto_typing_with_speed/issues).
 
 All versions are on the [Releases page](https://github.com/pnilaveni/auto_typing_with_speed/releases).
 No installer and no administrator rights are needed on any platform.
