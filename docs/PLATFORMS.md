@@ -1,5 +1,9 @@
 # Platforms: Windows, macOS and Linux
 
+> **Status:** Windows is the tested release platform. The macOS and Linux builds (2.1.0) are
+> **previews**: automated real-keystroke tests pass on virtual machines, but physical-device
+> testing is still outstanding.
+
 AutoType Express uses one user interface and one typing engine on every platform. Only the
 small part that talks to the operating system is different:
 

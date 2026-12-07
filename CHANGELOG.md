@@ -8,7 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [2.1.0] - 2026-12-06
 
-macOS and Linux versions. Windows behaves as in 2.0.0.
+macOS and Linux **preview** builds. Windows behaves as in 2.0.0. The macOS and Linux builds are
+tested automatically on virtual machines but not yet on physical devices; see the README's
+"Testing and known limitations".
 
 ### Added
 

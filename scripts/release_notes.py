@@ -57,13 +57,19 @@ def build_notes(version: str, windows_signed: bool, mac_notarized: bool) -> str:
 | --- | --- | --- |
 | `AutoTypeExpress-{v}-win64.zip` | Windows 10/11, 64-bit | **Recommended for Windows.** Unzip anywhere and run `AutoTypeExpress.exe`. |
 | `AutoTypeExpress-{v}-win64-portable.exe` | Windows 10/11, 64-bit | Single-file build. Unpacks to a temporary folder on every start, so it starts slower and is more often flagged by antivirus heuristics. |
-| `AutoTypeExpress-{v}-macos-arm64.dmg` | macOS 13+, Apple silicon | Open, drag the app to Applications. Needs the Accessibility permission. |
-| `AutoTypeExpress-{v}-macos-x86_64.dmg` | macOS 13+, Intel | As above, for Intel Macs. |
-| `AutoTypeExpress-{v}-linux-x86_64.AppImage` | Linux x86-64, X11 | Single file: `chmod +x` and run. |
-| `AutoTypeExpress-{v}-linux-x86_64.tar.gz` | Linux x86-64, X11 | Portable folder; `install.sh` adds a menu entry. |
-| `AutoTypeExpress-{v}-linux-arm64.AppImage` | Linux ARM64 (e.g. Raspberry Pi 5), X11, glibc 2.39+ | As the x86-64 AppImage. Needs Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie)+; not Raspberry Pi OS 12 (Bookworm). |
-| `AutoTypeExpress-{v}-linux-arm64.tar.gz` | Linux ARM64, X11, glibc 2.39+ | Portable folder for ARM64. |
+| `AutoTypeExpress-{v}-macos-arm64.dmg` | macOS 13+, Apple silicon | **Preview.** Open, drag the app to Applications. Needs the Accessibility permission. |
+| `AutoTypeExpress-{v}-macos-x86_64.dmg` | macOS 13+, Intel | **Preview.** As above, for Intel Macs. |
+| `AutoTypeExpress-{v}-linux-x86_64.AppImage` | Linux x86-64, X11 | **Preview.** Single file: `chmod +x` and run. |
+| `AutoTypeExpress-{v}-linux-x86_64.tar.gz` | Linux x86-64, X11 | **Preview.** Portable folder; `install.sh` adds a menu entry. |
+| `AutoTypeExpress-{v}-linux-arm64.AppImage` | Linux ARM64 (e.g. Raspberry Pi 5), X11, glibc 2.39+ | **Preview.** As the x86-64 AppImage. Needs Ubuntu 24.04+ or Raspberry Pi OS 13 (Trixie)+; not Raspberry Pi OS 12 (Bookworm). |
+| `AutoTypeExpress-{v}-linux-arm64.tar.gz` | Linux ARM64, X11, glibc 2.39+ | **Preview.** Portable folder for ARM64. |
 | `SHA256SUMS.txt` | all | SHA-256 checksums for the files above. |
+
+**macOS and Linux builds are previews:** they pass automated real-keystroke tests on virtual
+machines (GitHub Actions) but have not yet been tested on physical Macs, Linux PCs or a
+Raspberry Pi. Known limitations: on macOS one in-flight keystroke can reach a newly focused
+window when you switch windows during typing, and typing can be slower than configured at very
+short delays. Signing status is below. Details: https://github.com/{REPO}#testing-and-known-limitations
 
 No installation and no administrator rights needed on any platform. On Linux, typing works in
 X11 sessions only: Wayland does not let applications send keystrokes to other windows (see
