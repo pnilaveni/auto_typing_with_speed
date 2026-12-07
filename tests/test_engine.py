@@ -345,3 +345,73 @@ def test_speed_is_roughly_respected(
     run(session, recorder)
     elapsed = time.monotonic() - started
     assert 0.35 <= elapsed < 2.0
+
+
+def test_time_spent_sending_counts_towards_the_delay(focus: FakeFocus, recorder: Recorder) -> None:
+    """Slow focus checks or sends (macOS) must not make typing slower than configured."""
+    now = [0.0]
+    sleeps: list[float] = []
+
+    class SlowBackend(FakeBackend):
+        def send(self, action):  # type: ignore[no-untyped-def]
+            now[0] += 0.03  # each keystroke takes 30 ms to send
+            super().send(action)
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    backend = SlowBackend()
+    cfg = SessionConfig(text="abcd", char_delay_ms=50, start_delay_s=0, resume_delay_s=0)
+    session = TypingSession(cfg, backend, focus, recorder, clock=lambda: now[0], sleep=sleep)
+    run(session, recorder)
+    assert backend.text == "abcd"
+    assert now[0] == pytest.approx(4 * 0.05)  # 50 ms per keystroke in total, not 80 ms
+    assert all(s == pytest.approx(0.02) for s in sleeps)
+
+
+# ------------------------------------------------------------------ per-process delivery (macOS)
+class ProcessBackend(FakeBackend):
+    """A backend that can address one process (as the macOS backend does)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.bound: list[int | None] = []
+
+    def set_target_process(self, pid: int | None) -> None:
+        self.bound.append(pid)
+
+
+class OwnerFocus(FakeFocus):
+    """A focus tracker that knows which process owns each window (window n -> pid n * 100)."""
+
+    def owner_pid(self, handle: int | None) -> int | None:
+        return handle * 100 if handle else None
+
+
+def test_keystrokes_bound_to_destination_process(recorder: Recorder) -> None:
+    backend = ProcessBackend()
+    run(make("abc", backend, OwnerFocus(1), recorder), recorder)
+    assert backend.bound == [100]
+    assert backend.text == "abc"
+
+
+def test_destination_process_rebound_after_focus_change(recorder: Recorder) -> None:
+    backend, focus = ProcessBackend(), OwnerFocus(1)
+    text = "abcdefghij" * 10
+    session = make(text, backend, focus, recorder, char_delay_ms=10)
+    session.start()
+    assert recorder.typing.wait(2)
+    time.sleep(0.05)
+    focus.handle = 2
+    assert recorder.paused.wait(2)
+    session.resume()
+    assert recorder.done.wait(5)
+    assert backend.bound == [100, 200]
+    assert backend.text == text
+
+
+def test_backends_without_process_targeting_are_unaffected(recorder: Recorder) -> None:
+    backend = FakeBackend()  # no set_target_process: Windows and X11
+    run(make("abc", backend, OwnerFocus(1), recorder), recorder)
+    assert backend.text == "abc"

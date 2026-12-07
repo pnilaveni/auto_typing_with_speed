@@ -9,8 +9,8 @@ This distribution bundles the following third-party components:
 1. Qt 6 and Qt for Python (PySide6 / Shiboken6)
    Copyright (C) The Qt Company Ltd. and other contributors.
    Licensed under the GNU Lesser General Public License v3.0 (LGPL-3.0).
-   The Qt libraries are shipped as separate, unmodified DLL files in this folder and may be
-   replaced with compatible versions. Source code: https://code.qt.io/ and
+   The Qt libraries are shipped as separate, unmodified shared library files (DLL, dylib or
+   .so) and may be replaced with compatible versions. Source code: https://code.qt.io/ and
    https://download.qt.io/official_releases/QtForPython/
    License text: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -27,3 +27,18 @@ This distribution bundles the following third-party components:
 
 4. Microsoft Visual C++ runtime libraries (vcruntime140*.dll, msvcp140*.dll, if present)
    Redistributed under the Microsoft Visual Studio redistribution terms.
+
+5. PyObjC (macOS builds only: pyobjc-core, pyobjc-framework-Quartz,
+   pyobjc-framework-ApplicationServices and their dependencies)
+   Copyright (C) Ronald Oussoren and the PyObjC contributors.
+   Licensed under the MIT License. https://github.com/ronaldoussoren/pyobjc
+
+6. python-xlib (Linux builds only)
+   Copyright (C) Peter Liljenberg and the python-xlib contributors.
+   Licensed under the GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later).
+   It is shipped as Python modules that can be replaced with a compatible version.
+   Source code: https://github.com/python-xlib/python-xlib
+
+7. System libraries bundled in Linux builds (for example libxcb-cursor, libxkbcommon)
+   Distributed under their own permissive licenses (MIT/X11). Source code is available from
+   https://xorg.freedesktop.org/ and https://xkbcommon.org/

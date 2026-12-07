@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from PySide6.QtWidgets import QInputDialog, QMessageBox
@@ -410,3 +411,82 @@ def test_pause_icon_after_theme_change(qtbot, window: MainWindow) -> None:  # ty
     window.cycle_theme()
     assert window.pause_button.text() == "Pause"
     assert window.pause_button.property("iconName") == "pause"
+
+
+class _FakeHotkeys:
+    """Hotkey service where some combinations are already taken by 'another application'."""
+
+    taken: ClassVar[frozenset[str]] = frozenset()
+    registered: ClassVar[list[dict[str, object]]] = []
+
+    def __init__(self, bindings):  # type: ignore[no-untyped-def]
+        self.bindings = bindings
+        self.failed: dict[str, str] = {}
+        self.stopped = False
+
+    def start(self) -> None:
+        _FakeHotkeys.registered.append(self.bindings)
+        self.failed = {c: "already in use by another application" for c in self.bindings
+                       if c in self.taken}  # fmt: skip
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+def test_taken_stop_hotkey_falls_back_and_label_tells_the_truth(  # type: ignore[no-untyped-def]
+    window: MainWindow, monkeypatch
+) -> None:
+    from autotype_express.ui import main_window
+
+    monkeypatch.setattr(_FakeHotkeys, "taken", frozenset({settings.STOP_HOTKEYS[0]}))
+    monkeypatch.setattr(_FakeHotkeys, "registered", [])
+    monkeypatch.setattr(main_window, "create_hotkeys", _FakeHotkeys)
+    window.register_hotkeys()
+    label = window.hotkey_label.text()
+    assert window._active_hotkeys == {  # type: ignore[attr-defined]
+        "stop": settings.STOP_HOTKEYS[1],
+        "pause": window.settings.pause_hotkey,
+    }
+    assert main_window.display_hotkey(settings.STOP_HOTKEYS[1]) in label
+    assert main_window.display_hotkey(settings.STOP_HOTKEYS[0]) not in label
+    # Only the final service stays registered, with one combination per action.
+    assert len(_FakeHotkeys.registered[-1]) == 2
+    assert window.settings.stop_hotkey == settings.STOP_HOTKEYS[0]  # the choice is kept
+
+
+def test_no_free_stop_hotkey_is_shown_as_not_available(  # type: ignore[no-untyped-def]
+    window: MainWindow, monkeypatch
+) -> None:
+    from autotype_express.ui import main_window
+
+    monkeypatch.setattr(_FakeHotkeys, "taken", frozenset(settings.STOP_HOTKEYS))
+    monkeypatch.setattr(_FakeHotkeys, "registered", [])
+    monkeypatch.setattr(main_window, "create_hotkeys", _FakeHotkeys)
+    window.register_hotkeys()
+    assert "Emergency stop: not available" in window.hotkey_label.text()
+    assert window._active_hotkeys["pause"] == window.settings.pause_hotkey  # type: ignore[attr-defined]
+
+
+def test_footer_shows_version_and_publisher(window: MainWindow) -> None:
+    from autotype_express import _meta
+
+    text = window.footer_label.text()
+    assert _meta.__version__ in text and _meta.PUBLISHER in text and _meta.PUBLISHER_URL in text
+    assert window.footer_label.openExternalLinks()
+
+
+def test_about_dialog_branding_and_links(qtbot, window: MainWindow) -> None:  # type: ignore[no-untyped-def]
+    from autotype_express import _meta
+    from autotype_express.ui.about import AboutDialog
+
+    dialog = AboutDialog(window)
+    qtbot.addWidget(dialog)
+    assert _meta.__version__ in dialog.version_label.text()
+    links = dialog.links_label.text()
+    assert _meta.PUBLISHER_URL in links and _meta.REPO_URL in links
+    assert dialog.links_label.openExternalLinks()
+    legal = dialog.legal_label.text()
+    assert "2026 ClientsDemos" in legal
+    assert "AutoType Express contributors" in legal  # earlier authors keep their copyright
+    assert _meta.LICENSE_URL in legal and "GPL-3.0" in legal
+    assert dialog.legal_label.openExternalLinks()

@@ -104,6 +104,13 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         "--self-test", action="store_true", help="run a built-in smoke test and exit (0 = pass)"
     )
     parser.add_argument("--self-test-report", type=Path, help="write the self-test result here")
+    parser.add_argument(
+        "--gui-smoke-test",
+        type=float,
+        metavar="SECONDS",
+        help="open the real window on the native display for SECONDS, then exit (0 = shown)",
+    )
+    parser.add_argument("--screenshot", type=Path, help="with --gui-smoke-test: save a PNG here")
     args, _unknown = parser.parse_known_args(argv)
     return args
 
@@ -176,6 +183,16 @@ def run_self_test() -> dict[str, object]:
     )
     checks["dummy_text"] = _dummy_text_intact()
 
+    checks.update(_platform_checks())
+    checks["passed"] = all(v for k, v in checks.items() if isinstance(v, bool))
+    return checks
+
+
+def _platform_checks() -> dict[str, object]:
+    """Check that this platform's backend modules and libraries are present in the build."""
+    from autotype_express.platform import session_type
+
+    checks: dict[str, object] = {"platform": sys.platform, "session": session_type()}
     if sys.platform == "win32":
         import ctypes
 
@@ -184,8 +201,59 @@ def run_self_test() -> dict[str, object]:
         checks["input_struct_size"] = ctypes.sizeof(win32.INPUT) == (
             40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28
         )
-    checks["passed"] = all(v for k, v in checks.items() if isinstance(v, bool))
+    elif sys.platform == "darwin":
+        import ApplicationServices  # type: ignore[import-not-found]  # noqa: F401
+        import Quartz  # type: ignore[import-not-found]
+
+        from autotype_express.platform import hotkeys, macos
+
+        checks["quartz_events"] = callable(Quartz.CGEventKeyboardSetUnicodeString)
+        checks["hotkey_codes"] = hotkeys.mac_hotkey_codes("Ctrl+Alt+Esc") == (0x1800, 0x35)
+        checks["carbon"] = bool(macos._carbon())
+        with macos.user_initiated_activity("Self-test"):
+            from Foundation import NSProcessInfo  # type: ignore[import-not-found]
+
+            checks["timing_activity"] = NSProcessInfo.processInfo() is not None
+    else:
+        from Xlib.ext import xtest  # type: ignore[import-untyped]
+
+        from autotype_express.platform import x11
+
+        checks["xtest_module"] = callable(xtest.fake_input)
+        checks["unicode_keysym"] = x11.keysym_for_char("€") == 0x010020AC
     return checks
+
+
+def run_gui_smoke_test(seconds: float, screenshot: Path | None) -> dict[str, object]:
+    """Show the real window with the native platform plugin (no keystrokes are sent)."""
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from autotype_express.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    result: dict[str, object] = {"qt_platform": QApplication.platformName()}
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AUTOTYPE_EXPRESS_CONFIG_DIR"] = tmp
+        window = MainWindow(settings.Settings(), persist=False)
+        window.show()
+        window.register_hotkeys()
+        window.show_platform_notice()
+
+        def finish() -> None:
+            result["visible"] = window.isVisible()
+            result["size"] = [window.width(), window.height()]
+            result["hotkeys"] = window.hotkey_label.text()
+            result["status"] = f"{window.status_pill.text()}: {window.status_detail.text()}"
+            if screenshot is not None:
+                result["screenshot"] = window.grab().save(str(screenshot))
+            window.close()
+            app.quit()
+
+        QTimer.singleShot(int(seconds * 1000), finish)
+        app.exec()
+    result["passed"] = bool(result.get("visible")) and result.get("screenshot", True) is True
+    return result
 
 
 # ------------------------------------------------------------------------------------ main
@@ -208,6 +276,15 @@ def main(argv: list[str] | None = None) -> int:
             args.self_test_report.write_text(report, encoding="utf-8")
         if sys.stdout:
             print(report)
+        return 0 if result.get("passed") else 1
+
+    if args.gui_smoke_test is not None:
+        try:
+            result = run_gui_smoke_test(args.gui_smoke_test, args.screenshot)
+        except Exception as exc:
+            result = {"passed": False, "error": repr(exc), "trace": traceback.format_exc()}
+        if sys.stdout:
+            print(json.dumps(result, indent=2))
         return 0 if result.get("passed") else 1
 
     log_file = _setup_logging()
@@ -247,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
     app.styleHints().colorSchemeChanged.connect(lambda *_: window.on_system_theme_changed())
     window.show()
     window.register_hotkeys()
+    window.show_platform_notice()
     code = app.exec()
     lock.unlock()
     log.info("Exiting with code %s", code)
