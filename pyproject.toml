@@ -26,7 +26,12 @@ classifiers = [
     "Topic :: Utilities",
     "Topic :: Software Development :: Testing",
 ]
-dependencies = ["PySide6-Essentials>=6.8,<7"]
+dependencies = [
+    "PySide6-Essentials>=6.8,<7",
+    "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'",
+    "pyobjc-framework-ApplicationServices>=10; sys_platform == 'darwin'",
+    "python-xlib>=0.33; sys_platform == 'linux'",
+]
 
 [project.urls]
 Homepage = "https://github.com/pnilaveni/auto_typing_with_speed"

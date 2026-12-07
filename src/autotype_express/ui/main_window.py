@@ -40,19 +40,28 @@ from PySide6.QtWidgets import (
 from autotype_express import engine, settings
 from autotype_express._meta import (
     APP_NAME,
-    COPYRIGHT,
-    LICENSE_NAME,
+    COPYRIGHT_OWNER,
     PUBLISHER,
     PUBLISHER_URL,
     REPO_URL,
+    TAGLINE,
     __version__,
 )
 from autotype_express.engine import Outcome, PauseReason, State, TypingSession
 from autotype_express.platform import (
+    IS_MACOS,
+    UNKNOWN,
+    UNKNOWN_MESSAGE,
+    WAYLAND,
+    WAYLAND_MESSAGE,
     FocusTracker,
+    InputUnavailableError,
     KeyboardBackend,
+    create_hotkeys,
     default_backend,
     default_focus_tracker,
+    permission_problem,
+    session_type,
 )
 from autotype_express.text import count_words, dummy_text
 from autotype_express.ui import icons, theme
@@ -70,6 +79,14 @@ FAST_DELAY_WARNING_MS = 50
 FAST_DELAY_WARNING = (
     "Very fast: some apps, such as\nWindows 11 Notepad, may drop\ncharacters at this speed."
 )
+
+
+def display_hotkey(text: str) -> str:
+    """Show hotkeys with the platform's key names (Control/Option on macOS)."""
+    if not IS_MACOS:
+        return text
+    names = {"ctrl": "Control", "alt": "Option", "win": "Command"}
+    return "+".join(names.get(part.strip().lower(), part.strip()) for part in text.split("+"))
 
 
 def _card() -> tuple[QFrame, QVBoxLayout]:
@@ -162,7 +179,11 @@ class MainWindow(QMainWindow):
         self.hotkey_label = QLabel()
         self.hotkey_label.setObjectName("hint")
         self.statusBar().addWidget(self.hotkey_label, 1)
-        self.statusBar().addPermanentWidget(_label(f"v{__version__}", "hint"))
+        self.footer_label = _label("", "hint")
+        self.footer_label.setTextFormat(Qt.TextFormat.RichText)
+        self.footer_label.setOpenExternalLinks(True)
+        self.footer_label.setToolTip(f"{COPYRIGHT_OWNER} · {PUBLISHER_URL}")
+        self.statusBar().addPermanentWidget(self.footer_label)
         self._update_hotkey_label()
 
         stop_action = QAction("Stop", self, shortcut=QKeySequence(Qt.Key.Key_Escape))
@@ -180,7 +201,7 @@ class MainWindow(QMainWindow):
         titles = QVBoxLayout()
         titles.setSpacing(0)
         titles.addWidget(_label(APP_NAME, "title"))
-        titles.addWidget(_label("Type text into any window at a controlled speed", "subtitle"))
+        titles.addWidget(_label(TAGLINE, "subtitle"))
         row.addLayout(titles)
         row.addStretch(1)
 
@@ -452,6 +473,14 @@ class MainWindow(QMainWindow):
         self.theme_button.setToolTip(f"Theme: {self.settings.theme.title()} (click to change)")
         self.menu_button.setIcon(icons.icon("info", p.text))
         self._restyle(self.status_pill)
+        self._update_footer(p.accent)
+
+    def _update_footer(self, link_color: str) -> None:
+        sep = "&nbsp;&nbsp;·&nbsp;&nbsp;"
+        self.footer_label.setText(
+            f"v{__version__}{sep}© 2026 <a href='{PUBLISHER_URL}' "
+            f"style='color:{link_color}; text-decoration:none;'>{PUBLISHER}</a>&nbsp;"
+        )
 
     def cycle_theme(self) -> None:
         order = settings.THEMES
@@ -732,6 +761,10 @@ class MainWindow(QMainWindow):
             self._set_status("Check settings", str(exc), "danger")
             QMessageBox.warning(self, "Cannot start", "\n".join(exc.errors))
             return
+        except InputUnavailableError as exc:
+            self._set_status("Action needed", str(exc).splitlines()[0], "warning")
+            QMessageBox.warning(self, "Cannot type on this desktop", str(exc))
+            return
         except Exception as exc:
             log.exception("Could not start typing")
             self._set_status("Error", str(exc), "danger")
@@ -775,13 +808,14 @@ class MainWindow(QMainWindow):
             return
         if state is State.PAUSED:
             self._set_running_ui(paused=True)
-            resume_key = self.settings.pause_hotkey
+            active = getattr(self, "_active_hotkeys", {"pause": self.settings.pause_hotkey})
+            key = display_hotkey(active["pause"]) if active.get("pause") else None
             details = {
-                PauseReason.USER: f"Press Resume or {resume_key} to continue.",
+                PauseReason.USER: f"Press Resume{f' or {key}' if key else ''} to continue.",
                 PauseReason.FOCUS_LOST: "The destination window changed. Click back into it, "
-                f"then press {resume_key} (or Resume here).",
+                + (f"then press {key} (or Resume here)." if key else "then press Resume here."),
                 PauseReason.OWN_WINDOW: "AutoType Express was the active window. Click into the "
-                f"destination window, then press {resume_key}.",
+                + (f"destination window, then press {key}." if key else "destination window."),
             }
             self._set_status("Paused", details.get(reason or PauseReason.USER, ""), "warning")
             if reason is not PauseReason.USER:
@@ -868,25 +902,62 @@ class MainWindow(QMainWindow):
 
     # ================================================================== hotkeys
     def register_hotkeys(self) -> None:
+        """Register the chosen hotkeys. If the desktop or another app already uses one, fall back
+        to the next free combination for that action, and show what is actually active."""
         self.unregister_hotkeys()
+        self._hotkeys_available = False
+        self._active_hotkeys: dict[str, str | None] = {"stop": None, "pause": None}
+        actions = {
+            "stop": (self.settings.stop_hotkey, settings.STOP_HOTKEYS,
+                     self.hotkey_bridge.stop_pressed.emit),
+            "pause": (self.settings.pause_hotkey, settings.PAUSE_HOTKEYS,
+                      self.hotkey_bridge.pause_pressed.emit),
+        }  # fmt: skip
+        queues = {
+            name: [chosen] + [c for c in choices if c != chosen]
+            for name, (chosen, choices, _cb) in actions.items()
+        }
+        unavailable: dict[str, str] = {}
         try:
-            from autotype_express.platform import IS_WINDOWS
-
-            if not IS_WINDOWS:
-                return
-            from autotype_express.platform.win32 import GlobalHotkeys
-
-            hotkeys = GlobalHotkeys(
-                {
-                    self.settings.stop_hotkey: self.hotkey_bridge.stop_pressed.emit,
-                    self.settings.pause_hotkey: self.hotkey_bridge.pause_pressed.emit,
-                }
-            )
-            hotkeys.start()
-            self._hotkeys = hotkeys
-            if hotkeys.failed:
-                problems = "; ".join(f"{k}: {v}" for k, v in hotkeys.failed.items())
-                self.statusBar().showMessage(f"Hotkey unavailable - {problems}", 15000)
+            while True:
+                current = {name: q[0] for name, q in queues.items() if q}
+                if not current:
+                    break
+                hotkeys = create_hotkeys(
+                    {combo: actions[name][2] for name, combo in current.items()}
+                )
+                if hotkeys is None:
+                    break
+                hotkeys.start()
+                failed = {name: combo for name, combo in current.items() if combo in hotkeys.failed}
+                if not failed or all(len(queues[name]) == 1 for name in failed):
+                    self._hotkeys = hotkeys
+                    for name, combo in current.items():
+                        if name not in failed:
+                            self._active_hotkeys[name] = combo
+                    unavailable.update({c: hotkeys.failed[c] for c in failed.values()})
+                    break
+                # Try the next combination for each action that failed; register again so
+                # that only one hotkey service (and one grab per action) exists at a time.
+                hotkeys.stop()
+                for name, combo in failed.items():
+                    unavailable[combo] = hotkeys.failed[combo]
+                    if len(queues[name]) > 1:
+                        queues[name].pop(0)
+            self._hotkeys_available = any(self._active_hotkeys.values())
+            if unavailable:
+                problems = "; ".join(f"{display_hotkey(k)}: {v}" for k, v in unavailable.items())
+                log.info("Hotkeys unavailable: %s", problems)
+                labels = {"stop": "Emergency stop", "pause": "Pause/Resume"}
+                using = ", ".join(
+                    f"{labels[name]} uses {display_hotkey(combo)}"
+                    for name, combo in self._active_hotkeys.items()
+                    if combo and combo != actions[name][0]
+                )
+                self.statusBar().showMessage(
+                    f"Hotkey unavailable - {problems}" + (f". {using} instead." if using else ""),
+                    15000,
+                )
         except Exception:
             log.exception("Could not register global hotkeys")
         self._update_hotkey_label()
@@ -898,24 +969,44 @@ class MainWindow(QMainWindow):
             hotkeys.stop()  # type: ignore[attr-defined]
 
     def _update_hotkey_label(self) -> None:
-        self.hotkey_label.setText(
-            f"Emergency stop: {self.settings.stop_hotkey}   ·   "
-            f"Pause/Resume: {self.settings.pause_hotkey}   ·   Works from any window"
+        if not getattr(self, "_hotkeys_available", True):
+            self.hotkey_label.setText(
+                "Global hotkeys are not available on this desktop   ·   "
+                "Use Stop or Esc in this window"
+            )
+            return
+        active = getattr(
+            self,
+            "_active_hotkeys",
+            {"stop": self.settings.stop_hotkey, "pause": self.settings.pause_hotkey},
         )
+
+        def shown(name: str) -> str:
+            combo = active.get(name)
+            return display_hotkey(combo) if combo else "not available"
+
+        self.hotkey_label.setText(
+            f"Emergency stop: {shown('stop')}   ·   Pause/Resume: {shown('pause')}   ·   "
+            "Works from any window"
+        )
+
+    def show_platform_notice(self) -> None:
+        """Explain up front when typing cannot work yet (Wayland, macOS permission)."""
+        kind = session_type()
+        if kind == WAYLAND:
+            problem: str | None = WAYLAND_MESSAGE
+        elif kind == UNKNOWN:
+            problem = UNKNOWN_MESSAGE
+        else:
+            problem = permission_problem()
+        if problem:
+            self._set_status("Action needed", problem.splitlines()[0], "warning")
 
     # ================================================================== misc
     def show_about(self) -> None:
-        QMessageBox.about(
-            self,
-            f"About {APP_NAME}",
-            f"<h3>{APP_NAME} {__version__}</h3>"
-            "<p>Types text into the active window at a controlled speed.</p>"
-            f"<p>Published by <a href='{PUBLISHER_URL}'>{PUBLISHER}</a><br>"
-            f"Source code: <a href='{REPO_URL}'>{REPO_URL}</a></p>"
-            f"<p>{COPYRIGHT}<br>{LICENSE_NAME}. This program comes with ABSOLUTELY NO "
-            "WARRANTY.</p>"
-            f"<p><small>Settings: {settings.settings_path()}</small></p>",
-        )
+        from autotype_express.ui.about import AboutDialog
+
+        AboutDialog(self, settings.settings_path()).exec()
 
     def _open_url(self, url: str) -> None:
         QDesktopServices.openUrl(QUrl(url))

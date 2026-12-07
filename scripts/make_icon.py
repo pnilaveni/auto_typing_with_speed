@@ -1,7 +1,8 @@
 """Regenerate the application icon (.ico and .png) from the SVG logo in ui/icons.py.
 
 Usage:  python scripts/make_icon.py
-Writes src/autotype_express/assets/icon.ico (16-256 px, PNG-compressed entries) and icon.png.
+Writes src/autotype_express/assets/icon.ico (Windows, 16-256 px), icon.icns (macOS, 16-1024 px),
+icon.png (256 px, Linux) and icon.svg. All entries are PNG-compressed.
 """
 
 from __future__ import annotations
@@ -49,14 +50,39 @@ def build_ico(images: list[tuple[int, bytes]]) -> bytes:
     return header + entries + blobs
 
 
+# ICNS entry types that hold PNG data, by pixel size (Apple "Icon Composer" types).
+ICNS_TYPES = (
+    (b"icp4", 16),
+    (b"icp5", 32),
+    (b"icp6", 64),
+    (b"ic07", 128),
+    (b"ic08", 256),
+    (b"ic09", 512),
+    (b"ic10", 1024),
+    (b"ic11", 32),  # 16 pt @2x
+    (b"ic12", 64),  # 32 pt @2x
+    (b"ic13", 256),  # 128 pt @2x
+    (b"ic14", 512),  # 256 pt @2x
+)
+
+
+def build_icns(render: dict[int, bytes]) -> bytes:
+    body = b"".join(
+        kind + struct.pack(">I", 8 + len(render[size])) + render[size] for kind, size in ICNS_TYPES
+    )
+    return b"icns" + struct.pack(">I", 8 + len(body)) + body
+
+
 def main() -> int:
     _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     ASSETS.mkdir(parents=True, exist_ok=True)
     images = [(s, render_png(s)) for s in SIZES]
     (ASSETS / "icon.ico").write_bytes(build_ico(images))
     (ASSETS / "icon.png").write_bytes(dict(images)[256])
+    mac_sizes = sorted({size for _kind, size in ICNS_TYPES})
+    (ASSETS / "icon.icns").write_bytes(build_icns({s: render_png(s) for s in mac_sizes}))
     (ASSETS / "icon.svg").write_text(logo_svg(), encoding="utf-8")
-    print(f"Wrote icon.ico, icon.png and icon.svg to {ASSETS}")
+    print(f"Wrote icon.ico, icon.icns, icon.png and icon.svg to {ASSETS}")
     return 0
 
 

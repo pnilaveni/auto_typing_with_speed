@@ -12,12 +12,16 @@ from __future__ import annotations
 import ctypes
 import logging
 import os
+import sys
 import threading
 from collections.abc import Callable
 from ctypes import wintypes
 
 from autotype_express.platform import InputBlockedError
 from autotype_express.text import ActionKind, KeyAction, utf16_units
+
+if sys.platform != "win32":  # lets type checkers skip this module elsewhere
+    raise ImportError("This module is for Windows only")
 
 log = logging.getLogger(__name__)
 

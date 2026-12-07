@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened-runtime entitlements for the Developer ID build (see docs/PLATFORMS.md).
+     Python's ctypes callbacks (used for the Carbon hotkey handler) need writable+executable
+     memory from libffi. No other exceptions are requested: no JIT, no library-validation bypass,
+     no Apple Events, no sandbox escapes. -->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+</dict>
+</plist>
