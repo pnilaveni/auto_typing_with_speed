@@ -76,9 +76,10 @@ Entry, then start again. This protection is intentional and is not bypassed.
 ### Good to know
 
 * **Switching windows while typing:** the app checks the front window before every keystroke
-  and pauses when it changes. macOS delivers keystrokes asynchronously, so one keystroke that
-  was already sent when you switched can still arrive in the newly active window. Nothing
-  after it is sent until you resume. (Sending keystrokes to the destination app's process
+  and pauses when it changes. macOS delivers keystrokes asynchronously, so keystrokes that
+  were already sent when you switched can still arrive in the newly active window: usually
+  one, but up to three were seen on a virtual Intel Mac in CI. Nothing after them is sent until
+  you resume. Pause before switching windows. (Sending keystrokes to the destination app's process
   instead of the system input stream, `CGEventPostToPid`, would prevent this between different
   apps. It changes how every keystroke is delivered, so it is planned only after testing with
   real apps on physical Macs.)

@@ -209,8 +209,10 @@ macOS and `~/.config/autotype-express` on Linux. Use **ⓘ → Open settings fol
 * **macOS timing.** On the virtual Macs used for testing, macOS slept about twice as long as
   requested, so typing with delays under about 50 ms ran slower than set. The text is still
   typed exactly.
-* **macOS window switching.** When you switch windows during typing, one keystroke that was
-  already sent can still arrive in the new window. Nothing after it is typed until you resume.
+* **macOS window switching.** When you switch windows during typing, the keystrokes that were
+  already sent can still arrive in the new window: usually one, but up to three were seen on a
+  virtual Intel Mac. Nothing after them is typed until you resume. Avoid switching windows while
+  typing on a Mac; pause first.
 * **Secure input fields and elevated windows.** macOS blocks typing while a password field has
   focus (Secure Input). Windows blocks typing into apps running as administrator unless
   AutoType Express runs as administrator too.

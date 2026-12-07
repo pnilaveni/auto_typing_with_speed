@@ -67,8 +67,9 @@ def build_notes(version: str, windows_signed: bool, mac_notarized: bool) -> str:
 
 **macOS and Linux builds are previews:** they pass automated real-keystroke tests on virtual
 machines (GitHub Actions) but have not yet been tested on physical Macs, Linux PCs or a
-Raspberry Pi. Known limitations: on macOS one in-flight keystroke can reach a newly focused
-window when you switch windows during typing, and typing can be slower than configured at very
+Raspberry Pi. Known limitations: on macOS, keystrokes already in flight (usually one, up to
+three seen on a virtual Intel Mac) can reach a newly focused window when you switch windows
+during typing, and typing can be slower than configured at very
 short delays. Signing status is below. Details: https://github.com/{REPO}#testing-and-known-limitations
 
 No installation and no administrator rights needed on any platform. On Linux, typing works in
