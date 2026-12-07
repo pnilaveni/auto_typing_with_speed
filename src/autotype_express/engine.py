@@ -282,8 +282,22 @@ class TypingSession:
                 self._paused_wait(PauseReason.OWN_WINDOW)
                 continue
             self._target = hwnd
+            self._bind_target_process(hwnd)
             self._listener.on_target(self._focus.title(hwnd))
             return
+
+    def _bind_target_process(self, handle: int | None) -> None:
+        """Deliver keystrokes only to the destination's process, where the platform can.
+
+        macOS routes posted keystrokes asynchronously: keys still in flight when the user switches
+        windows would otherwise reach the newly active app. Backends that can address one process
+        (``set_target_process``) and focus trackers that know a window's owner (``owner_pid``)
+        opt in; elsewhere this does nothing.
+        """
+        bind = getattr(self._backend, "set_target_process", None)
+        owner = getattr(self._focus, "owner_pid", None)
+        if bind is not None and owner is not None:
+            bind(owner(handle))
 
     def _checkpoint(self) -> None:
         """Run before each keystroke: handle stop, pause, focus changes and held modifiers."""
