@@ -67,10 +67,10 @@ def build_notes(version: str, windows_signed: bool, mac_notarized: bool) -> str:
 
 **macOS and Linux builds are previews:** they pass automated real-keystroke tests on virtual
 machines (GitHub Actions) but have not yet been tested on physical Macs, Linux PCs or a
-Raspberry Pi. Known limitations: on macOS, keystrokes already in flight (usually one, up to
-three seen on a virtual Intel Mac) can reach a newly focused window when you switch windows
-during typing, and typing can be slower than configured at very
-short delays. Signing status is below. Details: https://github.com/{REPO}#testing-and-known-limitations
+Raspberry Pi. Known limitations: on macOS, switching between two windows of the same app while
+typing can let one keystroke already in flight reach the other window (switching to another
+app is protected: keystrokes go only to the app you started typing into), and typing can be
+slower than configured at very short delays. Signing status is below. Details: https://github.com/{REPO}#testing-and-known-limitations
 
 No installation and no administrator rights needed on any platform. On Linux, typing works in
 X11 sessions only: Wayland does not let applications send keystrokes to other windows (see
