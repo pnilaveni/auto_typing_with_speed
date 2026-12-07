@@ -41,6 +41,13 @@ tested automatically on virtual machines but not yet on physical devices; see th
 - Security checks: `pip-audit` on every operating system, CodeQL for the Python code and the
   workflows, in addition to bandit and the Defender scan.
 
+### Fixed
+
+- macOS: keystrokes are posted to the destination app's process (`CGEventPostToPid`) instead
+  of the system input stream, so keystrokes still in flight when you switch to another app can
+  no longer arrive there. Covered by a new real-keystroke test that switches to a separate app
+  six times while typing.
+
 ### Changed
 
 - Platform code moved behind a small backend interface (`autotype_express.platform`); the UI and
