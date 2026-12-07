@@ -141,6 +141,17 @@ class QuartzKeyboard:
             | Quartz.kCGEventFlagMaskControl
             | Quartz.kCGEventFlagMaskAlternate
         )
+        self._target_pid: int | None = None
+
+    def set_target_process(self, pid: int | None) -> None:
+        """Send keystrokes to this process only (``CGEventPostToPid``).
+
+        Posting to the system input stream lets macOS route a keystroke that is still in flight
+        to whichever app became active in the meantime. Posting to the destination process keeps
+        every keystroke in that app, so switching to another app cannot receive any of them.
+        ``None`` (owner unknown) falls back to the system input stream.
+        """
+        self._target_pid = pid if pid and pid > 0 else None
 
     def _post(self, keycode: int, down: bool, text: str | None) -> None:
         q = self._q
@@ -150,7 +161,10 @@ class QuartzKeyboard:
         q.CGEventSetFlags(event, 0)  # never combine with modifiers the user is holding
         if text is not None:
             q.CGEventKeyboardSetUnicodeString(event, len(utf16_units(text)), text)
-        q.CGEventPost(q.kCGHIDEventTap, event)
+        if self._target_pid is not None:
+            q.CGEventPostToPid(self._target_pid, event)
+        else:
+            q.CGEventPost(q.kCGHIDEventTap, event)
 
     def send(self, action: KeyAction) -> None:
         if secure_input_enabled():
@@ -196,6 +210,10 @@ class FrontmostAppTracker:
 
     def is_own_window(self, handle: int | None) -> bool:
         return bool(handle) and self._owners.get(handle or 0, (0, ""))[0] == self._pid
+
+    def owner_pid(self, handle: int | None) -> int | None:
+        """Process id of the app that owns the window, if known."""
+        return self._owners.get(handle or 0, (0, ""))[0] or None
 
     def title(self, handle: int | None) -> str:
         return self._owners.get(handle or 0, (0, ""))[1]

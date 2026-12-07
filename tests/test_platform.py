@@ -126,3 +126,38 @@ def test_display_hotkey_uses_mac_names(monkeypatch: pytest.MonkeyPatch) -> None:
     assert mw.display_hotkey("Ctrl+Alt+Esc") == "Control+Option+Esc"
     monkeypatch.setattr(mw, "IS_MACOS", False)
     assert mw.display_hotkey("Ctrl+Alt+Esc") == "Ctrl+Alt+Esc"
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS backend")
+def test_quartz_keyboard_posts_to_the_destination_process(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Keystrokes go to the destination app's process (CGEventPostToPid), so a keystroke in
+    flight when the user switches apps cannot reach the other app. Uses a fake Quartz module:
+    no keystrokes are sent."""
+    from types import SimpleNamespace
+
+    from autotype_express.platform import macos
+    from autotype_express.text import ActionKind, KeyAction
+
+    calls: list[tuple[str, object]] = []
+    fake = SimpleNamespace(
+        kCGHIDEventTap=0,
+        CGEventCreateKeyboardEvent=lambda source, code, down: ("event", code, down),
+        CGEventSetFlags=lambda event, flags: None,
+        CGEventKeyboardSetUnicodeString=lambda event, n, text: None,
+        CGEventPostToPid=lambda pid, event: calls.append(("pid", pid)),
+        CGEventPost=lambda tap, event: calls.append(("tap", tap)),
+    )
+    monkeypatch.setattr(macos, "secure_input_enabled", lambda: False)
+    keyboard = object.__new__(macos.QuartzKeyboard)
+    keyboard._q = fake
+    keyboard._source = None
+    keyboard._target_pid = None
+
+    keyboard.set_target_process(4321)
+    keyboard.send(KeyAction(ActionKind.CHAR, "a"))
+    assert calls == [("pid", 4321), ("pid", 4321)]  # key down and key up
+
+    calls.clear()
+    keyboard.set_target_process(None)  # owner unknown: system input stream
+    keyboard.send(KeyAction(ActionKind.CHAR, "a"))
+    assert calls == [("tap", 0), ("tap", 0)]

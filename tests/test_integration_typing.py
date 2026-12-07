@@ -416,6 +416,10 @@ class AllowOwnWindow:
     def title(self, handle: int | None) -> str:
         return self._tracker.title(handle)  # type: ignore[no-any-return]
 
+    def owner_pid(self, handle: int | None) -> int | None:
+        owner = getattr(self._tracker, "owner_pid", None)
+        return owner(handle) if owner is not None else None
+
 
 class TimedRecorder(Recorder):
     def __init__(self) -> None:
@@ -819,3 +823,146 @@ def test_backend_is_sendinput_on_windows(backend) -> None:  # type: ignore[no-un
     from autotype_express.platform.win32 import SendInputKeyboard
 
     assert isinstance(backend, SendInputKeyboard)
+
+
+# ------------------------------------------------------------------ another app (separate process)
+class DecoyApp:
+    """A separate application (tests/decoy_app.py) that the user 'switches to' while typing."""
+
+    def __init__(self) -> None:
+        import queue
+        import subprocess  # nosec B404 - runs this test suite's own helper
+        import threading
+        from pathlib import Path
+
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(Path("src").resolve()), "."])}
+        self.proc = subprocess.Popen(  # nosec B603
+            [sys.executable, str(Path(__file__).with_name("decoy_app.py"))],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            env=env,
+        )
+        self._lines: queue.Queue[str] = queue.Queue()
+
+        def reader() -> None:
+            assert self.proc.stdout is not None
+            for line in self.proc.stdout:
+                self._lines.put(line.strip())
+
+        threading.Thread(target=reader, daemon=True).start()
+        self.pid = 0
+
+    def expect(self, root: Any, prefix: str, seconds: float = 10) -> str | None:
+        """Wait for an output line starting with ``prefix`` while keeping ``root`` responsive."""
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            while not self._lines.empty():
+                line = self._lines.get()
+                if line.startswith(prefix):
+                    return line[len(prefix) :].strip()
+            root.update()
+            time.sleep(0.01)
+        return None
+
+    def command(self, root: Any, command: str, reply: str) -> str | None:
+        assert self.proc.stdin is not None
+        self.proc.stdin.write(command + "\n")
+        self.proc.stdin.flush()
+        return self.expect(root, reply)
+
+    def focus(self, root: Any) -> bool:
+        if platform.session_type() == platform.WINDOWS:
+            import ctypes
+
+            ctypes.windll.user32.AllowSetForegroundWindow(self.pid)  # let the child take focus
+        return self.command(root, "focus", "FOCUSED") is not None
+
+    def text(self, root: Any) -> str:
+        import json
+
+        value = self.command(root, "text", "TEXT")
+        return str(json.loads(value)) if value is not None else ""
+
+    def close(self) -> None:
+        try:
+            assert self.proc.stdin is not None
+            self.proc.stdin.write("quit\n")
+            self.proc.stdin.flush()
+            self.proc.wait(5)
+        except Exception:  # best-effort cleanup
+            self.proc.kill()
+
+
+APP_SWITCHES = 6
+
+
+def test_switching_to_another_app_sends_it_no_keystrokes(backend, desktop, record_property) -> None:  # type: ignore[no-untyped-def]
+    """While typing, the user switches to another application several times. The engine pauses;
+    keystrokes already in flight must not reach the other app. On macOS keystrokes are posted to
+    the destination process (CGEventPostToPid), so not a single one may arrive there."""
+    import json
+
+    decoy = DecoyApp()
+    try:
+        pid = decoy.expect(desktop.root, "READY")
+        if pid is None:
+            _skip_or_fail("the other test application did not start")
+        decoy.pid = int(pid or 0)
+        leaks: list[str] = []
+        lost: list[int] = []
+        for _ in range(APP_SWITCHES):
+            decoy.command(desktop.root, "clear", "CLEARED")
+            sample = LONG_ASCII[:120]
+            steps: dict[str, Any] = {"switched": False}
+
+            def tick(
+                session: TypingSession, rec: TimedRecorder, steps: dict[str, Any] = steps
+            ) -> None:
+                if desktop.main_handle is None:
+                    session.stop()
+                    return
+                if not steps["switched"] and len(desktop.typed()) >= 20:
+                    steps["switched"] = True
+                    steps["typed_at_switch"] = len(desktop.typed())
+                    ok = decoy.focus(desktop.root) and _wait_for(
+                        desktop.root,
+                        lambda: desktop.tracker.foreground() not in (None, desktop.main_handle),
+                        5,
+                    )
+                    if not ok:
+                        steps["switch_failed"] = True
+                        session.stop()
+                elif steps["switched"] and "leaked" not in steps and rec.paused.is_set():
+                    _settle(desktop.root, 1.0)
+                    steps["leaked"] = decoy.text(desktop.root)
+                    steps["typed_at_pause"] = len(desktop.typed())
+                    session.stop()
+
+            _run(
+                backend,
+                desktop,
+                SessionConfig(text=sample, char_delay_ms=30, start_delay_s=0.2, resume_delay_s=0),
+                on_tick=tick,
+                allow_pause=True,
+            )
+            if desktop.main_handle is None:
+                _skip_or_fail("this desktop does not report which window is active")
+            if steps.get("switch_failed"):
+                _skip_or_fail("the other test application could not be activated on this desktop")
+            assert "leaked" in steps, "typing did not pause when the other app became active"
+            leaks.append(steps["leaked"])
+            typed = desktop.typed()
+            # Everything typed into the destination is a correct prefix of the text.
+            assert sample.startswith(typed), (typed, sample)
+            lost.append(max(0, steps["typed_at_switch"] - steps["typed_at_pause"]))
+        record_property("app_switches", APP_SWITCHES)
+        record_property("chars_in_other_app", sum(len(x) for x in leaks))
+        record_property("chars_in_other_app_per_switch", json.dumps(leaks))
+        if platform.session_type() == platform.MACOS:
+            assert all(x == "" for x in leaks), f"keystrokes reached the other app: {leaks!r}"
+        else:
+            assert all(len(x) <= 1 for x in leaks), f"keystrokes reached the other app: {leaks!r}"
+    finally:
+        decoy.close()
